@@ -1,0 +1,21 @@
+// DELUX gaming mice on the "2.4G 8K HS Receiver" (1D57:FA65).
+// The receiver pushes the battery about once a minute on its usage page 0x000A collection, no request needed:
+// 03 30 40 <status> <level>. Status: 01 discharging, 02 full, 03 charging (level not reported while charging).
+// Decoded from the DELUX Gaming Driver; verified: "03 30 40 01 13" = 19%, discharging.
+{
+  "name": "DELUX Mouse",
+  "kind": "mouse",
+  "vendorId": "0x1D57",
+  "productIds": ["0xFA65"],
+  "usagePage": "0x000A",
+  "response": {
+    "type": "input",
+    "match": "03 30 40",
+    "batteryOffset": 4,
+    "batteryMin": 1,
+    "statusOffset": 3,
+    "chargingStatus": ["03"],
+    "fullStatus": ["02"]
+  },
+  "maxAgeSeconds": 600
+}

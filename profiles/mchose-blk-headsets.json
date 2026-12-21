@@ -1,0 +1,41 @@
+// MCHOSE wireless headsets using the vendor's "BLK" protocol (as in the MCHOSE HUB configurator).
+// Request on report 0x55: command 0x65, 0x01. Answer: 55 65 <level> <status>.
+// Status: 02 discharging, 03 charging, 04 full, 1A asleep.
+// Verified: V9 PRO (291D:385D) answered "55 65 1E 02" = 30%, discharging.
+// Same protocol per the vendor software, not tested yet: V9, S9 PRO, G9 PRO (291D:385D), X9 (3837:6045), G9 (3837:8080).
+[
+  {
+    "name": "MCHOSE Headset",
+    "kind": "headset",
+    "vendorId": "0x291D",
+    "productIds": ["0x385D"],
+    "usagePage": "0xFF90",
+    "request": { "type": "output", "data": "55 65 01" },
+    "response": {
+      "type": "input",
+      "match": "55 65",
+      "batteryOffset": 2,
+      "statusOffset": 3,
+      "chargingStatus": ["03"],
+      "fullStatus": ["04"],
+      "ignoreStatus": ["1A"]
+    }
+  },
+  {
+    "name": "MCHOSE Headset",
+    "kind": "headset",
+    "vendorId": "0x3837",
+    "productIds": ["0x6045", "0x8080"],
+    "usagePage": "0xFF90",
+    "request": { "type": "output", "data": "55 65 01" },
+    "response": {
+      "type": "input",
+      "match": "55 65",
+      "batteryOffset": 2,
+      "statusOffset": 3,
+      "chargingStatus": ["03"],
+      "fullStatus": ["04"],
+      "ignoreStatus": ["1A"]
+    }
+  }
+]

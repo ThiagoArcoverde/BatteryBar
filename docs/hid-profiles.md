@@ -1,0 +1,69 @@
+# HID battery profiles
+
+Many 2.4 GHz dongles only report their battery when the vendor software asks with a proprietary command. A profile describes that exchange in JSON so BatteryBar can do the same, with no code change.
+
+BatteryBar only ever **writes** to a device that matches a profile. Devices without a profile are only read.
+
+## Where profiles live
+
+- Built-in: `profiles/*.json` in this repository, embedded into the executable.
+- User: `%APPDATA%\BatteryBar\profiles\*.json` (*Settings → Open profiles folder*). Loaded first, so a user file overrides a built-in one for the same device.
+
+Profiles are read at startup; restart BatteryBar after editing one.
+
+## Format
+
+A file holds one profile or an array of them. Comments and trailing commas are allowed. Numbers written as strings are hexadecimal (`"0x291D"` or `"291D"`).
+
+```jsonc
+{
+  "name": "Example Wireless Headset",          // optional, otherwise the USB product string
+  "kind": "headset",                           // optional icon: mouse, keyboard, headset, controller, speaker, pen, phone
+  "vendorId": "0x1234",
+  "productIds": ["0x5678"],                    // dongle PIDs that speak this protocol
+  "usagePage": "0xFF00",                       // optional: picks the HID collection (interface)
+  "usage": "0x0001",                           // optional
+  "request": {                                 // optional: omit for devices that push the battery on their own
+    "type": "output",                          // "output" (interrupt OUT) or "feature" (SET_REPORT)
+    "data": "06 B0"                            // first byte = report ID (00 if none); zero-padded to the report length
+  },
+  "response": {
+    "type": "input",                           // "input" (interrupt IN) or "feature" (GET_REPORT)
+    "match": "06 ?? B0",                       // prefix identifying the answer, from the report ID byte; ?? = any byte
+    "batteryOffset": 3,                        // index of the battery byte, report ID is index 0
+    "batteryMax": 100,                         // raw value meaning 100% (100, 255, 4, ...); values above it are ignored
+    "batteryMin": 0,                           // values below it mean "unknown"
+    "statusOffset": 4,                         // optional status byte
+    "chargingStatus": ["03"],                  // status values meaning charging (level kept from the last report if missing)
+    "fullStatus": ["04"],                      // status values meaning plugged in and full: shown as 100%
+    "ignoreStatus": ["1A"]                     // status values where the level is meaningless (asleep, off)
+  },
+  "timeoutMs": 1000,                           // request/response only
+  "maxAgeSeconds": 600                         // pushed reports only: after this long without one the device is hidden
+}
+```
+
+## Finding the protocol
+
+1. *Settings → Export HID report* lists every HID collection with its VID:PID, usage page and report sizes. Vendor protocols live on usage pages `FF00`–`FFFF`.
+2. Capture what the vendor software sends while it shows the battery:
+   - [USBPcap](https://desowin.org/usbpcap/) + [Wireshark](https://www.wireshark.org/) on Windows, filter `usbhid` or `usb.transfer_type == 0x01`; or
+   - if the vendor has a web configurator (WebHID), the browser DevTools (`navigator.hid` calls) show the exact reports.
+3. Look for a short OUT/SET_REPORT followed by an IN/GET_REPORT where one byte tracks the battery (compare at two different charge levels and while charging).
+4. Write the profile, drop it in the user folder, restart BatteryBar and compare with the vendor software.
+
+Only send commands you saw the vendor software send: unknown commands can change device settings or firmware state.
+
+Without `request`, BatteryBar keeps the collection open read-only and decodes every input report it pushes; the tray updates as soon as the level changes.
+
+## Built-in profiles
+
+| File | Devices | Mode | Status |
+|---|---|---|---|
+| `mchose-blk-headsets.json` | MCHOSE V9 PRO (291D:385D); V9, S9 PRO, G9 PRO, X9 (3837:6045), G9 (3837:8080) | request `55 65 01` on FF90 | V9 PRO verified; others share the protocol in the vendor software, untested |
+| `delux-8k-receiver.json` | DELUX mice on the "2.4G 8K HS Receiver" (1D57:FA65) | pushed `03 30 40 <status> <level>` on page 000A | verified |
+
+## Device icons
+
+Each device gets an icon by type: the profile's `kind`, the HID top-level usage (mouse, keyboard, gamepad), the Bluetooth class of device, or words in its name. When the guess is wrong, pick the type in *Settings*.
+
