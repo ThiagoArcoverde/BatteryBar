@@ -1,0 +1,251 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Media;
+using BatteryBar.Core;
+using BatteryBar.Infrastructure;
+
+namespace BatteryBar.UI;
+
+internal sealed record Option<T>(T Value, string Label);
+
+public partial class SettingsWindow : Window
+{
+    private static readonly int[] Intervals = [30, 60, 120, 300];
+
+    private readonly Func<AppSettings> _getSettings;
+    private readonly Action<AppSettings> _saveSettings;
+    private IReadOnlyList<BatteryReading> _readings = [];
+    private bool _loading;
+
+    internal SettingsWindow(Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh)
+    {
+        _getSettings = getSettings;
+        _saveSettings = saveSettings;
+        InitializeComponent();
+        ApplyTexts();
+        LoadSettings();
+
+        AlertsMasterSwitch.Click += (_, _) =>
+        {
+            Save(s => s with { AlertsEnabled = AlertsMasterSwitch.IsChecked == true });
+            ApplyAlertsState();
+            ShowReadings(_readings);
+        };
+        ThresholdSlider.ValueChanged += (_, _) =>
+        {
+            ThresholdValue.Text = $"{(int)ThresholdSlider.Value}%";
+            Save(s => s with { DefaultThreshold = (int)ThresholdSlider.Value });
+        };
+        ThemeCombo.SelectionChanged += (_, _) =>
+            Save(s => s with { Theme = ((Option<ThemePreference>)ThemeCombo.SelectedItem).Value });
+        IntervalCombo.SelectionChanged += (_, _) =>
+            Save(s => s with { PollIntervalSeconds = ((Option<int>)IntervalCombo.SelectedItem).Value });
+        StartupSwitch.Click += (_, _) => Save(s => s with { StartWithWindows = StartupSwitch.IsChecked == true });
+
+        RefreshButton.Click += (_, _) => refresh();
+        ExportHidButton.Click += (_, _) => Open(HidReport.Write(AppPaths.HidReportFile));
+        OpenProfilesButton.Click += (_, _) =>
+        {
+            Directory.CreateDirectory(AppPaths.ProfilesDirectory);
+            Open(AppPaths.ProfilesDirectory);
+        };
+        RepoLink.Click += (_, _) => Open(AppPaths.RepositoryUrl);
+    }
+
+    internal void ShowReadings(IReadOnlyList<BatteryReading> readings)
+    {
+        _readings = readings;
+        var settings = _getSettings();
+        DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, update => Save(update))).ToArray();
+        NoDevicesCard.Visibility = readings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SummaryText.Text = Strings.Summary(readings.Count, DateTime.Now);
+    }
+
+    private void ApplyTexts()
+    {
+        RefreshButton.ToolTip = Strings.RefreshNow;
+        DevicesTitle.Text = Strings.Devices;
+        NoDevicesText.Text = Strings.NoDevices;
+        AlertsTitle.Text = Strings.Alerts;
+        AlertsMasterLabel.Text = Strings.AlertsMaster;
+        AlertsMasterHint.Text = Strings.AlertsMasterHint;
+        ThresholdLabel.Text = Strings.DefaultThresholdLabel;
+        ThresholdHint.Text = Strings.DefaultThresholdHint;
+        GeneralTitle.Text = Strings.General;
+        ThemeLabel.Text = Strings.Theme;
+        ThemeHint.Text = Strings.ThemeHint;
+        IntervalLabel.Text = Strings.RefreshEvery;
+        IntervalHint.Text = Strings.RefreshHint;
+        StartupLabel.Text = Strings.StartWithWindows;
+        StartupHint.Text = Strings.StartupHint;
+        MissingTitle.Text = Strings.MissingDevice;
+        MissingHint.Text = Strings.MissingDeviceHint;
+        ExportHidButton.Content = Strings.ExportHid;
+        OpenProfilesButton.Content = Strings.OpenProfiles;
+        VersionText.Text = $"BatteryBar {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)}";
+    }
+
+    private void LoadSettings()
+    {
+        _loading = true;
+        var settings = _getSettings();
+
+        AlertsMasterSwitch.IsChecked = settings.AlertsEnabled;
+        ThresholdSlider.Value = settings.DefaultThreshold;
+        ThresholdValue.Text = $"{settings.DefaultThreshold}%";
+
+        Option<ThemePreference>[] themes =
+        [
+            new(ThemePreference.System, Strings.ThemeSystem),
+            new(ThemePreference.Light, Strings.ThemeLight),
+            new(ThemePreference.Dark, Strings.ThemeDark),
+        ];
+        ThemeCombo.ItemsSource = themes;
+        ThemeCombo.SelectedItem = themes.First(t => t.Value == settings.Theme);
+
+        var intervals = Intervals.Union([settings.PollIntervalSeconds]).Order()
+            .Select(s => new Option<int>(s, Strings.Seconds(s))).ToArray();
+        IntervalCombo.ItemsSource = intervals;
+        IntervalCombo.SelectedItem = intervals.First(i => i.Value == settings.PollIntervalSeconds);
+
+        StartupSwitch.IsChecked = settings.StartWithWindows;
+        ApplyAlertsState();
+        _loading = false;
+    }
+
+    private void ApplyAlertsState() => ThresholdRow.IsEnabled = AlertsMasterSwitch.IsChecked == true;
+
+    private void Save(Func<AppSettings, AppSettings> update)
+    {
+        if (!_loading)
+        {
+            _saveSettings(update(_getSettings()));
+        }
+    }
+
+    private static void Open(string target) =>
+        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+}
+
+internal sealed class DeviceRow : INotifyPropertyChanged
+{
+    private static readonly Brush LowBrush = Frozen(0xE5, 0x48, 0x4D);
+    private static readonly Brush MediumBrush = Frozen(0xF5, 0xA5, 0x24);
+    private static readonly Brush HighBrush = Frozen(0x30, 0xA4, 0x6C);
+
+    private readonly string _id;
+    private readonly Action<Func<AppSettings, AppSettings>> _save;
+    private readonly DeviceKind _detected;
+    private DeviceSettings _settings;
+
+    public DeviceRow(BatteryReading reading, AppSettings settings, Action<Func<AppSettings, AppSettings>> save)
+    {
+        _id = reading.DeviceId;
+        _save = save;
+        _settings = settings.For(_id);
+
+        Name = reading.Name;
+        Percent = reading.Percent;
+        Detail = $"{reading.Source} · {Strings.Updated} {reading.ReadAt:HH:mm}" +
+                 (reading.IsCharging == true ? $" · {Strings.Charging}" : "");
+        LevelBrush = reading.IsCharging == true ? HighBrush : BatteryLevels.Classify(Percent, settings.ThresholdFor(_id)) switch
+        {
+            BatteryLevel.Low => LowBrush,
+            BatteryLevel.Medium => MediumBrush,
+            _ => HighBrush,
+        };
+
+        // The reading arrives with the kind already resolved, user override included; show what detection alone gives.
+        _detected = reading.Kind;
+        KindOptions =
+        [
+            new Option<DeviceKind?>(null, Strings.DetectedKind(Strings.Kind(_detected))),
+            .. Enum.GetValues<DeviceKind>().Select(k => new Option<DeviceKind?>(k, Strings.Kind(k))),
+        ];
+        Glyph = TrayIconRenderer.Glyph(settings.KindFor(reading));
+        GlobalAlertsEnabled = settings.AlertsEnabled;
+        ChargingVisibility = reading.IsCharging == true ? Visibility.Visible : Visibility.Collapsed;
+
+        ThresholdOptions =
+        [
+            new Option<int?>(null, $"{Strings.DefaultThreshold} ({settings.DefaultThreshold}%)"),
+            .. Enumerable.Range(1, 10).Select(i => new Option<int?>(i * 5, $"{i * 5}%")),
+        ];
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Name { get; }
+    public int Percent { get; }
+    public string PercentText => $"{Percent}%";
+    public string Detail { get; }
+    public Brush LevelBrush { get; }
+    public string ShowInTrayLabel => Strings.ShowInTray;
+    public string AlertLabel => Strings.Alert;
+    public string KindLabel => Strings.KindLabel;
+    public string ThresholdLabel => Strings.Limit;
+    public bool ThresholdEnabled => GlobalAlertsEnabled && AlertsEnabled;
+    public bool GlobalAlertsEnabled { get; }
+    public Visibility ChargingVisibility { get; }
+    public IReadOnlyList<Option<int?>> ThresholdOptions { get; }
+    public IReadOnlyList<Option<DeviceKind?>> KindOptions { get; }
+    public string Glyph { get; private set; }
+
+    public Option<DeviceKind?> Kind
+    {
+        get => KindOptions.FirstOrDefault(o => o.Value == _settings.Kind) ?? KindOptions[0];
+        set
+        {
+            if (value is not null && value.Value != _settings.Kind)
+            {
+                Glyph = TrayIconRenderer.Glyph(value.Value ?? _detected);
+                Update(_settings with { Kind = value.Value });
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Glyph)));
+            }
+        }
+    }
+
+    public bool ShowInTray
+    {
+        get => _settings.ShowInTray;
+        set => Update(_settings with { ShowInTray = value });
+    }
+
+    public bool AlertsEnabled
+    {
+        get => _settings.AlertsEnabled;
+        set
+        {
+            Update(_settings with { AlertsEnabled = value });
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThresholdEnabled)));
+        }
+    }
+
+    public Option<int?> Threshold
+    {
+        get => ThresholdOptions.FirstOrDefault(o => o.Value == _settings.Threshold) ?? ThresholdOptions[0];
+        set
+        {
+            if (value is not null && value.Value != _settings.Threshold)
+            {
+                Update(_settings with { Threshold = value.Value });
+            }
+        }
+    }
+
+    private void Update(DeviceSettings settings, [CallerMemberName] string? property = null)
+    {
+        _settings = settings;
+        _save(s => s.WithDevice(_id, settings));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+    }
+
+    private static SolidColorBrush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+}

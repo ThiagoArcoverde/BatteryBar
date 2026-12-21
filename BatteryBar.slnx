@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BatteryBar.Core/BatteryBar.Core.csproj" />
+    <Project Path="src/BatteryBar/BatteryBar.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BatteryBar.Core.Tests/BatteryBar.Core.Tests.csproj" />
+  </Folder>
+</Solution>

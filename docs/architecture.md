@@ -1,0 +1,42 @@
+# Architecture
+
+```
+src/BatteryBar.Core   domain and ports, no Windows dependency (net10.0)
+src/BatteryBar        WPF + tray app: Windows adapters and UI (net10.0-windows)
+tests/                 xUnit tests for Core
+profiles/              built-in HID profiles, embedded in the executable
+```
+
+## Core
+
+- `BatteryReading`: one level from one device (id, name, percent, source, charging).
+- `IBatteryProvider`: port implemented by every source.
+- `BatteryMonitor`: reads providers in priority order, merges readings by device id (the first provider wins), isolates a failing provider and evaluates alerts. The UI owns the polling timer.
+- `LowBatteryAlerts`: alerts once when a device reaches its threshold, re-arms only after it climbs `RearmMargin` (5) points above it.
+- `AppSettings` / `ISettingsStore`: global threshold, per-device overrides, theme, poll interval, autostart.
+- `HidBatteryProfile`: declarative vendor protocol (request bytes, response match, battery byte) and its decoding.
+- `HeadsetControlOutput`: parser for `headsetcontrol -b -o json`.
+
+## Device ids
+
+Providers that see the same physical device must produce the same id so it is merged instead of shown twice:
+
+- USB / 2.4 GHz: `usb:<vid>:<pid>` (HID profile, HID standard and HeadsetControl).
+- Bluetooth: `bt:<container id>`, since one headset exposes several device nodes in one PnP container.
+
+## Windows adapters
+
+| Provider | API |
+|---|---|
+| `ProfileHidBatteryProvider` | SetupAPI + `hid.dll`, async `FileStream` over an overlapped HID handle |
+| `HeadsetControlProvider` | external process, only if `headsetcontrol.exe` is found |
+| `StandardHidBatteryProvider` | `HidP_GetValueCaps` / `HidP_GetUsageValue` for usage page 0x06, usage 0x20 |
+| `BluetoothBatteryProvider` | SetupAPI device property `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` (DEVPKEY_Bluetooth_Battery) |
+
+Everything uses P/Invoke into Windows DLLs: no NuGet packages and no WinRT projection, which keeps the framework-dependent executable under 1 MB.
+
+## UI
+
+- `TrayController`: one `NotifyIcon` per device, a placeholder icon when none; balloon tips become Windows notifications.
+- `TrayIconRenderer`: draws the percentage at the current DPI's small-icon size (manifest is PerMonitorV2) and picks colors from the taskbar theme (`SystemUsesLightTheme`).
+- `SettingsWindow`: WPF with the built-in Fluent theme (`ThemeMode`), saved on every change.

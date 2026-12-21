@@ -1,0 +1,76 @@
+using System.Globalization;
+using BatteryBar.Core;
+
+namespace BatteryBar.UI;
+
+/// <summary>Minimal two-language UI text: Portuguese when Windows is in Portuguese, English otherwise.</summary>
+internal static class Strings
+{
+    private static readonly bool Pt = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
+
+    private static string T(string en, string pt) => Pt ? pt : en;
+
+    public static string NoDevices => T("No peripherals with battery found", "Nenhum periférico com bateria encontrado");
+    public static string RefreshNow => T("Refresh now", "Atualizar agora");
+    public static string Settings => T("Settings...", "Configurações...");
+    public static string Exit => T("Exit", "Sair");
+    public static string LowBatteryTitle => T("Low battery", "Bateria baixa");
+    public static string Charging => T("charging", "carregando");
+    public static string Updated => T("Updated", "Atualizado");
+
+    public static string LowBatteryText(string device, int percent) =>
+        T($"{device} is at {percent}%.", $"{device} está com {percent}%.");
+
+    public static string Alerts => T("Alerts", "Alertas");
+    public static string AlertWhenBelow => T("Notify when battery reaches", "Avisar quando a bateria chegar a");
+    public static string Appearance => T("Appearance", "Aparência");
+    public static string Theme => T("Theme", "Tema");
+    public static string ThemeSystem => T("System", "Sistema");
+    public static string ThemeLight => T("Light", "Claro");
+    public static string ThemeDark => T("Dark", "Escuro");
+    public static string General => T("General", "Geral");
+    public static string RefreshEvery => T("Check every", "Verificar a cada");
+    public static string StartWithWindows => T("Start with Windows", "Iniciar com o Windows");
+    public static string Devices => T("Peripherals", "Periféricos");
+    public static string ShowInTray => T("Show in taskbar", "Mostrar na barra");
+    public static string Alert => T("Alert", "Alerta");
+
+    public static string KindLabel => T("Type", "Tipo");
+    public static string Limit => T("Limit", "Limite");
+    public static string AlertsMaster => T("Low battery alerts", "Alertas de bateria baixa");
+    public static string AlertsMasterHint => T("Notify when a peripheral reaches its limit", "Notificar quando um periférico atingir o limite");
+    public static string DefaultThresholdLabel => T("Default limit", "Limite padrão");
+    public static string DefaultThresholdHint => T("Used by peripherals without their own limit", "Usado pelos periféricos sem limite próprio");
+    public static string ThemeHint => T("Colors of this window", "Cores desta janela");
+    public static string RefreshHint => T("How often batteries are read", "Com que frequência as baterias são lidas");
+    public static string StartupHint => T("Open BatteryBar when you sign in", "Abrir o BatteryBar ao entrar no Windows");
+
+    public static string Summary(int devices, DateTime at) => devices switch
+    {
+        0 => T($"No peripherals · {at:HH:mm}", $"Nenhum periférico · {at:HH:mm}"),
+        1 => T($"1 peripheral · updated {at:HH:mm}", $"1 periférico · atualizado às {at:HH:mm}"),
+        _ => T($"{devices} peripherals · updated {at:HH:mm}", $"{devices} periféricos · atualizado às {at:HH:mm}"),
+    };
+
+    public static string DetectedKind(string kind) => T($"Auto ({kind})", $"Automático ({kind})");
+
+    public static string Kind(DeviceKind kind) => kind switch
+    {
+        DeviceKind.Mouse => T("Mouse", "Mouse"),
+        DeviceKind.Keyboard => T("Keyboard", "Teclado"),
+        DeviceKind.Headset => T("Headset", "Fone"),
+        DeviceKind.Controller => T("Controller", "Controle"),
+        DeviceKind.Speaker => T("Speaker", "Caixa de som"),
+        DeviceKind.Pen => T("Pen", "Caneta"),
+        DeviceKind.Phone => T("Phone", "Celular"),
+        _ => T("Other", "Outro"),
+    };
+    public static string DefaultThreshold => T("Default", "Padrão");
+    public static string MissingDevice => T("Missing a device?", "Falta algum dispositivo?");
+    public static string MissingDeviceHint => T(
+        "Bluetooth devices work out of the box. 2.4 GHz dongles use vendor protocols: add a profile or open an issue with the HID report.",
+        "Dispositivos Bluetooth funcionam direto. Dongles 2.4 GHz usam protocolo do fabricante: adicione um perfil ou abra uma issue com o relatório HID.");
+    public static string ExportHid => T("Export HID report", "Exportar relatório HID");
+    public static string OpenProfiles => T("Open profiles folder", "Abrir pasta de perfis");
+    public static string Seconds(int s) => s < 60 ? $"{s} s" : $"{s / 60} min";
+}
