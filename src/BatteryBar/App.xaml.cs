@@ -43,6 +43,8 @@ public partial class App : Application
         _monitor = new BatteryMonitor([
             // Most specific first: a vendor profile knows more (charging state) than the generic sources.
             _profileProvider,
+            new LogitechBatteryProvider(HidDevices.Enumerate),
+            new RazerBatteryProvider(HidDevices.Enumerate),
             new HeadsetControlProvider(),
             new StandardHidBatteryProvider(HidDevices.Enumerate),
             new BluetoothBatteryProvider(),
