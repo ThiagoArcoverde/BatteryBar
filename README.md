@@ -1,0 +1,153 @@
+# BatteryBar
+
+**Battery levels of your wireless peripherals, right in the Windows taskbar.**
+
+BatteryBar puts one small icon per peripheral in the notification area. Each icon shows the device type and its battery percentage, and BatteryBar warns you when a battery drops to the level you choose. It is a single small executable: no installer, no background service, no account and no telemetry.
+
+[![CI](https://github.com/ThiagoArcoverde/BatteryBar/actions/workflows/ci.yml/badge.svg)](https://github.com/ThiagoArcoverde/BatteryBar/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+## Contents
+
+- [Features](#features)
+- [Supported devices](#supported-devices)
+- [Install](#install)
+- [Usage](#usage)
+- [Adding a device](#adding-a-device)
+- [Build from source](#build-from-source)
+- [How it works](#how-it-works)
+- [Privacy](#privacy)
+- [Contributing](#contributing)
+- [Credits](#credits)
+- [License](#license)
+
+## Features
+
+- **One tray icon per device.** Each icon shows the device type (mouse, headset, keyboard, controller, ...) drawn like the system's own icons, with a crisp percentage badge in the corner.
+- **Colors at a glance.** The badge is red when the battery is low, amber when it is medium and green while it charges. It uses the taskbar's own color otherwise.
+- **Low battery alerts.** Set one threshold for all devices or a threshold per device, and turn alerts off for everything with a single switch. Each discharge alerts once, so a level hovering around the limit does not spam you.
+- **Many sources.** BatteryBar reads Bluetooth, standard HID and vendor protocols (Logitech, Razer, plus JSON profiles for other 2.4 GHz dongles).
+- **Modern settings window.** Fluent design in light and dark themes, following Windows or forced.
+- **Lightweight.** The executable is about 0.3 MB, there are no dependencies beyond .NET, and you choose the polling interval (30 s to 5 min). Devices that push their battery level update the tray immediately.
+- **Starts with Windows**, per user, with no admin rights.
+- **English and Portuguese** UI, following the Windows language.
+
+## Supported devices
+
+| Brand / connection | Devices | Status |
+|---|---|---|
+| **Bluetooth** (any brand) | Any Bluetooth device whose battery Windows shows in *Settings → Bluetooth & devices* | Supported |
+| **Logitech** | Unifying, Lightspeed and Bolt receivers (up to 6 devices each), and Logitech devices plugged in directly (HID++ 2.0) | Experimental: not yet tested on hardware |
+| **Razer** | Wireless mice and other Razer devices that answer the Razer battery command, through the dongle or the cable | Experimental: not yet tested on hardware |
+| **MCHOSE** | Headsets on the "BLK" dongles: V9 PRO (verified); V9, S9 PRO, G9 PRO, X9, G9 (same protocol, untested) | Supported (built-in profile) |
+| **DELUX** | Mice on the "2.4G 8K HS Receiver" | Supported (built-in profile) |
+| **Headsets via [HeadsetControl](https://github.com/Sapd/HeadsetControl)** | Many SteelSeries, Logitech, HyperX, Corsair, ... headsets | Supported if `headsetcontrol.exe` is next to BatteryBar or on `PATH` |
+| **Standard HID** (any brand) | Devices that report the HID *Battery Strength* usage | Supported |
+| **Corsair** wireless (Slipstream / iCUE) | | Not yet: the protocol could not be confirmed from public sources (see [docs/vendor-protocols.md](docs/vendor-protocols.md#corsair-not-supported-yet)) |
+
+**Missing a device?** Most 2.4 GHz dongles use a proprietary protocol that differs from vendor to vendor. If yours is missing, see [Adding a device](#adding-a-device).
+
+## Install
+
+1. Download the latest release from [Releases](https://github.com/ThiagoArcoverde/BatteryBar/releases):
+   - `BatteryBar-win-x64.zip` (about 0.3 MB) needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0):
+
+     ```powershell
+     winget install Microsoft.DotNet.DesktopRuntime.10
+     ```
+
+   - `BatteryBar-win-x64-standalone.zip` (about 65 MB) runs with nothing else installed.
+   - ARM64 builds (`win-arm64`) are also available.
+   - `SHA256SUMS.txt` lets you verify the downloads.
+2. Extract the zip anywhere and run `BatteryBar.exe`.
+3. To start BatteryBar automatically, enable *Start with Windows* in the settings.
+
+**Uninstall:** turn off *Start with Windows*, exit BatteryBar from its tray menu and delete its folder and `%APPDATA%\BatteryBar`.
+
+## Usage
+
+- **Left-click** a battery icon to open the settings. **Right-click** it for the menu: *Refresh now*, *Settings*, *Exit*.
+- **Hover** over an icon to see the device name, its exact level and when it was last read.
+- In **Settings** you can:
+  - choose for each device whether it shows in the taskbar, whether it alerts, its own threshold and its type (icon);
+  - turn all alerts on or off and set the default threshold;
+  - pick the theme, the polling interval and whether BatteryBar starts with Windows.
+
+| File | What it holds |
+|---|---|
+| `%APPDATA%\BatteryBar\settings.json` | All settings |
+| `%APPDATA%\BatteryBar\profiles\*.json` | Your own HID profiles (loaded before the built-in ones) |
+| `%APPDATA%\BatteryBar\hid-devices.txt` | Written by *Export HID report*, for bug reports |
+
+## Adding a device
+
+1. **Bluetooth:** if Windows shows the battery, BatteryBar does too. If Windows doesn't show it, the device does not report its battery over Bluetooth.
+2. **A 2.4 GHz dongle from another brand:** BatteryBar can learn it from a small JSON **profile**, with no code change. A profile can either send a request and read the answer, or listen for reports the device sends on its own. [docs/hid-profiles.md](docs/hid-profiles.md) documents the format and how to find a device's protocol.
+3. If you can't find the protocol, [open an issue](https://github.com/ThiagoArcoverde/BatteryBar/issues) and attach the report from *Settings → Missing a device? → Export HID report*.
+
+## Build from source
+
+Requires Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+```powershell
+dotnet test
+dotnet run --project src/BatteryBar
+```
+
+To publish the same way the release workflow does:
+
+```powershell
+dotnet publish src/BatteryBar -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o artifacts/win-x64
+```
+
+Releases are built by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`).
+
+## How it works
+
+BatteryBar asks several **providers** for readings and merges them by device. The most specific provider wins:
+
+1. **HID profiles**: vendor protocols described in JSON (`profiles/`).
+2. **Logitech HID++ 2.0** and **Razer**: native implementations of those protocols.
+3. **HeadsetControl**: an optional external CLI.
+4. **Standard HID**: the *Battery Strength* usage.
+5. **Bluetooth**: the battery level Windows already keeps for Bluetooth devices.
+
+BatteryBar only **writes** to a device when it knows the protocol: a matching profile, or the Logitech and Razer read commands. Everything else is only read.
+
+```
+src/
+  BatteryBar.Core/   domain: readings, settings, alerts, device types, protocol encoding/decoding (no Windows APIs)
+  BatteryBar/        WPF app: tray icons, settings window, providers, Win32 HID/SetupAPI interop
+tests/
+  BatteryBar.Core.Tests/   xUnit tests, including decoding of reports captured from real devices
+profiles/            built-in device profiles (embedded in the executable)
+docs/                architecture, profile format, vendor protocols
+```
+
+More: [docs/architecture.md](docs/architecture.md) · [docs/hid-profiles.md](docs/hid-profiles.md) · [docs/vendor-protocols.md](docs/vendor-protocols.md)
+
+## Privacy
+
+BatteryBar makes no network requests. It reads your devices locally and stores only its settings in `%APPDATA%\BatteryBar`.
+
+## Contributing
+
+Issues and pull requests are welcome. Profiles for new devices are the most valuable contribution: a single JSON file, no code. Please include:
+
+- the device name and its `VID:PID`;
+- how you found the protocol;
+- a short test: what the vendor software showed compared with what BatteryBar showed.
+
+Reports from Logitech and Razer owners are especially useful while those providers are experimental.
+
+## Credits
+
+The vendor protocols are implemented from the documentation and source of these open-source projects:
+
+- [Solaar](https://github.com/pwr-Solaar/Solaar) (Logitech HID++)
+- [OpenRazer](https://github.com/openrazer/openrazer) (Razer)
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (headsets, used as an optional external tool)
+
+## License
+
+[MIT](LICENSE) © 2026 Thiago Arcoverde
