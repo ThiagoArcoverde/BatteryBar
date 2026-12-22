@@ -60,6 +60,31 @@ public class BuiltInProfilesTests
         Assert.False(For(0x1D57, 0xFA65, 0x000A).TryDecode(Convert.FromHexString("0330100100"), out _));
     }
 
+    // Frames built from the documented layout; the 0-100 scale was confirmed by a mouse owner.
+    [Theory]
+    [InlineData("03E5400148", 72, false)]
+    [InlineData("0310400148", 72, false)]
+    [InlineData("03E5400332", 50, true)]
+    [InlineData("03E5400300", null, true)]
+    [InlineData("03E5400264", 100, true)]
+    public void Attack_shark_receiver_pushed_reports(string hex, int? percent, bool charging)
+    {
+        var profile = For(0x1D57, 0xFA60, 0x000A);
+
+        Assert.True(profile.IsPassive);
+        Assert.True(profile.TryDecode(Convert.FromHexString(hex), out var state));
+        Assert.Equal(new HidBatteryState(percent, charging), state);
+    }
+
+    [Theory]
+    [InlineData("03E5010000")] // false zero the receiver is reported to send
+    [InlineData("0310100100")] // other event
+    [InlineData("03E5400100")] // no level
+    public void Attack_shark_other_reports_are_ignored(string hex)
+    {
+        Assert.False(For(0x1D57, 0xFA60, 0x000A).TryDecode(Convert.FromHexString(hex), out _));
+    }
+
     [Theory]
     [InlineData(0xA8A5)]
     [InlineData(0xA8A4)]

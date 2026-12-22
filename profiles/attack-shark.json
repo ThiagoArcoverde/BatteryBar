@@ -1,0 +1,24 @@
+// Mice on the "2.4G Wireless Device" receiver (1D57:FA60), used by Attack Shark models such as X11, X11SE and X6.
+// Same family as the DELUX receiver: it pushes 03 ?? 40 <status> <level>, no request needed.
+// Status: 01 discharging, 02 full, 03 charging. The second byte varies by model (E5 and 10 have been reported).
+// Level 0-100, confirmed by a mouse owner. Some models are reported to use 0-10 instead and would show 10% or
+// less: for those, copy this file to the user profiles folder and add "batteryMax": 10 to "response".
+// Protocol references: github.com/Kxinha/Attack-Shark-Battery-KDE (MIT),
+// github.com/iago-fragnan/attack-shark-linux (Apache-2.0).
+{
+  "name": "Attack Shark Mouse",
+  "kind": "mouse",
+  "vendorId": "0x1D57",
+  "productIds": ["0xFA60"],
+  "usagePage": "0x000A",
+  "response": {
+    "type": "input",
+    "match": "03 ?? 40",
+    "batteryOffset": 4,
+    "batteryMin": 1,
+    "statusOffset": 3,
+    "chargingStatus": ["03"],
+    "fullStatus": ["02"]
+  },
+  "maxAgeSeconds": 600
+}
