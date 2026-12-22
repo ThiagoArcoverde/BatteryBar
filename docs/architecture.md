@@ -33,6 +33,13 @@ Providers that see the same physical device must produce the same id so it is me
 | `StandardHidBatteryProvider` | `HidP_GetValueCaps` / `HidP_GetUsageValue` for usage page 0x06, usage 0x20 |
 | `BluetoothBatteryProvider` | SetupAPI device property `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` (DEVPKEY_Bluetooth_Battery) |
 
+Windows keeps a paired Bluetooth device and its last battery level after it disconnects, so `BluetoothBatteryProvider` also reads the connection state of each device:
+
+- Classic: `fConnected` from `BluetoothFindFirstDevice` / `BluetoothFindNextDevice` (`bthprops.cpl`), matched by address, without starting an inquiry.
+- LE: device property `{83DA6326-97A6-4088-9453-A1923F573B29} 15` of the `BTHLE\DEV_` node. It is not in the SDK headers. The documented alternatives do not fit: the Win32 Bluetooth API ignores LE, an unfiltered association endpoint query blocks for about a minute, and `BluetoothLEDevice` needs WinRT.
+
+`BluetoothConnection.ShouldReport` (Core) decides: any connected node reports the device, otherwise any disconnected node skips it, and a device whose state is unknown is still reported.
+
 Everything uses P/Invoke into Windows DLLs: no NuGet packages and no WinRT projection, which keeps the framework-dependent executable under 1 MB.
 
 ## UI

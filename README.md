@@ -36,7 +36,7 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 
 | Brand / connection | Devices | Status |
 |---|---|---|
-| **Bluetooth** (any brand) | Any Bluetooth device whose battery Windows shows in *Settings → Bluetooth & devices* | Supported |
+| **Bluetooth** (any brand) | Any Bluetooth device whose battery Windows shows in *Settings → Bluetooth & devices*, while it is connected | Supported |
 | **Logitech** | Unifying, Lightspeed and Bolt receivers (up to 6 devices each), and Logitech devices plugged in directly (HID++ 2.0) | Experimental: not yet tested on hardware |
 | **Razer** | Wireless mice and other Razer devices that answer the Razer battery command, through the dongle or the cable | Experimental: not yet tested on hardware |
 | **MCHOSE** | Headsets on the "BLK" dongles: V9 PRO (verified); V9, S9 PRO, G9 PRO, X9, G9 (same protocol, untested) | Supported (built-in profile) |
@@ -111,7 +111,7 @@ BatteryBar asks several **providers** for readings and merges them by device. Th
 2. **Logitech HID++ 2.0** and **Razer**: native implementations of those protocols.
 3. **HeadsetControl**: an optional external CLI.
 4. **Standard HID**: the *Battery Strength* usage.
-5. **Bluetooth**: the battery level Windows already keeps for Bluetooth devices.
+5. **Bluetooth**: the battery level Windows already keeps for connected Bluetooth devices.
 
 BatteryBar only **writes** to a device when it knows the protocol: a matching profile, or the Logitech and Razer read commands. Everything else is only read.
 
