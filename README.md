@@ -41,6 +41,7 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 | **Razer** | Wireless mice and other Razer devices that answer the Razer battery command, through the dongle or the cable | Experimental: not yet tested on hardware |
 | **MCHOSE** | Headsets on the "BLK" dongles: V9 PRO (verified); V9, S9 PRO, G9 PRO, X9, G9 (same protocol, untested) | Supported (built-in profile) |
 | **DELUX** | Mice on the "2.4G 8K HS Receiver" | Supported (built-in profile) |
+| **Attack Shark** | Mice on the "2.4G Wireless Device" receiver (`1D57:FA60`) | Supported (built-in profile). If yours always shows 10% or less, see [level scale](docs/hid-profiles.md#attack-shark-level-scale) |
 | **Ajazz** | AJ139 V2 / V2 MC mouse, through the 2.4 GHz receiver or the cable (not over Bluetooth: the mouse does not report its battery there) | Experimental: not yet tested on hardware |
 | **Headsets via [HeadsetControl](https://github.com/Sapd/HeadsetControl)** | Many SteelSeries, Logitech, HyperX, Corsair, ... headsets | Supported if `headsetcontrol.exe` is next to BatteryBar or on `PATH` |
 | **Standard HID** (any brand) | Devices that report the HID *Battery Strength* usage | Supported |
