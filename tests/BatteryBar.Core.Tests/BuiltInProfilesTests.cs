@@ -59,4 +59,37 @@ public class BuiltInProfilesTests
     {
         Assert.False(For(0x1D57, 0xFA65, 0x000A).TryDecode(Convert.FromHexString("0330100100"), out _));
     }
+
+    [Theory]
+    [InlineData(0xA8A5)]
+    [InlineData(0xA8A4)]
+    public void Ajazz_aj139_v2_sends_only_the_read_command(int vendorId)
+    {
+        var request = For(vendorId, 0x2255, 0xFF01, 0x10).BuildRequest(65)!;
+
+        Assert.Equal(65, request.Length);
+        Assert.Equal(Convert.FromHexString("005530A50B2E0101"), request[..8]);
+        Assert.All(request[8..], b => Assert.Equal(0, b));
+    }
+
+    // Layout and levels (100%, 89%) from the protocol notes of the referenced projects, not from our own capture.
+    [Theory]
+    [InlineData("00AA30A5000A010100640000", 100, false)]
+    [InlineData("00AA30A5000A010100590000", 89, false)]
+    [InlineData("00AA30A5000A010100590100", 89, true)]
+    [InlineData("00AA30A5000A010100000100", null, true)]
+    public void Ajazz_aj139_v2_battery_answer(string hex, int? percent, bool charging)
+    {
+        Assert.True(For(0xA8A5, 0x2255, 0xFF01, 0x10).TryDecode(Convert.FromHexString(hex), out var state));
+        Assert.Equal(new HidBatteryState(percent, charging), state);
+    }
+
+    [Theory]
+    [InlineData("00AAFA002438010100D05000")] // pushed report: 80% placeholder after waking up
+    [InlineData("00AA0EA5002F010100640000")] // answer to another command
+    [InlineData("00AA30A5000A010100000000")] // no level
+    public void Ajazz_aj139_v2_other_reports_are_ignored(string hex)
+    {
+        Assert.False(For(0xA8A5, 0x2255, 0xFF01, 0x10).TryDecode(Convert.FromHexString(hex), out _));
+    }
 }

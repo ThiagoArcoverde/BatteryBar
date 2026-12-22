@@ -62,6 +62,7 @@ Without `request`, BatteryBar keeps the collection open read-only and decodes ev
 |---|---|---|---|
 | `mchose-blk-headsets.json` | MCHOSE V9 PRO (291D:385D); V9, S9 PRO, G9 PRO, X9 (3837:6045), G9 (3837:8080) | request `55 65 01` on FF90 | V9 PRO verified; others share the protocol in the vendor software, untested |
 | `delux-8k-receiver.json` | DELUX mice on the "2.4G 8K HS Receiver" (1D57:FA65) | pushed `03 30 40 <status> <level>` on page 000A | verified |
+| `ajazz-aj139-v2.json` | Ajazz AJ139 V2 / V2 MC: 2.4 GHz receiver (A8A5:2255), USB cable (A8A4:2255) | request `55 30 A5 0B 2E 01 01` on FF01 | from third-party protocol notes, not yet tested with BatteryBar |
 
 ## Device icons
 

@@ -1,0 +1,41 @@
+// Ajazz AJ139 V2 / V2 MC mice: 2.4 GHz receiver (A8A5:2255) and USB cable (A8A4:2255).
+// 64-byte reports without a report ID, so index 0 is the 00 Windows adds:
+// 55 30 A5 0B 2E 01 01 -> AA 30 A5 <checksum> 0A 01 01 00 <level> <1 = on USB power>.
+// The mouse also pushes AA FA ... battery reports, but sends a placeholder 80% there after waking up,
+// so the level is requested instead. Not tested on our own hardware. Protocol references (MIT):
+// github.com/Ripariav/Ajazz-AJ139V2MC-Linux-Driver, github.com/werquess/ajazz-aj139-macos,
+// github.com/nico2525nn/AjazzAJ139V2
+[
+  {
+    "name": "Ajazz AJ139 V2",
+    "kind": "mouse",
+    "vendorId": "0xA8A5",
+    "productIds": ["0x2255"],
+    "usagePage": "0xFF01",
+    "request": { "type": "output", "data": "00 55 30 A5 0B 2E 01 01" },
+    "response": {
+      "type": "input",
+      "match": "00 AA 30 A5",
+      "batteryOffset": 9,
+      "batteryMin": 1,
+      "statusOffset": 10,
+      "chargingStatus": ["01"]
+    }
+  },
+  {
+    "name": "Ajazz AJ139 V2 (USB)",
+    "kind": "mouse",
+    "vendorId": "0xA8A4",
+    "productIds": ["0x2255"],
+    "usagePage": "0xFF01",
+    "request": { "type": "output", "data": "00 55 30 A5 0B 2E 01 01" },
+    "response": {
+      "type": "input",
+      "match": "00 AA 30 A5",
+      "batteryOffset": 9,
+      "batteryMin": 1,
+      "statusOffset": 10,
+      "chargingStatus": ["01"]
+    }
+  }
+]
