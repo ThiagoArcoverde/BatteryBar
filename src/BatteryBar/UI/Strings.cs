@@ -11,6 +11,7 @@ internal static class Strings
     private static string T(string en, string pt) => Pt ? pt : en;
 
     public static string NoDevices => T("No peripherals with battery found", "Nenhum periférico com bateria encontrado");
+    public static string Searching => T("Looking for peripherals...", "Procurando periféricos...");
     public static string RefreshNow => T("Refresh now", "Atualizar agora");
     public static string Settings => T("Settings...", "Configurações...");
     public static string Exit => T("Exit", "Sair");
@@ -44,6 +45,15 @@ internal static class Strings
     public static string ThemeHint => T("Colors of this window", "Cores desta janela");
     public static string RefreshHint => T("How often batteries are read", "Com que frequência as baterias são lidas");
     public static string StartupHint => T("Open BatteryBar when you sign in", "Abrir o BatteryBar ao entrar no Windows");
+
+    public static string ShowInStartMenu => T("Show in Start menu", "Mostrar no menu Iniciar");
+    public static string StartMenuHint => T("Find BatteryBar in Windows search and pin it", "Encontrar o BatteryBar na pesquisa do Windows e fixá-lo");
+
+    public static string WelcomeTitle => T("BatteryBar lives next to the clock", "O BatteryBar fica ao lado do relógio");
+    public static string WelcomeHint => T(
+        "Windows may hide its icons under the ^ arrow. Drag them to the taskbar to keep them visible, or turn them on in the taskbar settings. Open BatteryBar again to come back to this window.",
+        "O Windows pode esconder os ícones na seta ^. Arraste-os para a barra de tarefas para mantê-los visíveis, ou ative-os nas configurações da barra. Abra o BatteryBar de novo para voltar a esta janela.");
+    public static string TaskbarSettings => T("Open taskbar settings", "Abrir configurações da barra");
 
     public static string Summary(int devices, DateTime at) => devices switch
     {

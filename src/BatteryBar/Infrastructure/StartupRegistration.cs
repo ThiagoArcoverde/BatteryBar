@@ -1,3 +1,4 @@
+using BatteryBar.Core;
 using Microsoft.Win32;
 
 namespace BatteryBar.Infrastructure;
@@ -13,11 +14,25 @@ internal static class StartupRegistration
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
         if (enabled && Environment.ProcessPath is { } exe)
         {
-            key.SetValue(ValueName, $"\"{exe}\"");
+            key.SetValue(ValueName, LaunchPolicy.StartupCommand(exe));
         }
         else
         {
             key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
+    }
+
+    /// <summary>Adds the background argument to an entry written by an older version; true when there was one.</summary>
+    public static bool MigrateLegacyEntry()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        if (Environment.ProcessPath is not { } exe ||
+            !LaunchPolicy.IsLegacyStartupCommand(key?.GetValue(ValueName) as string, exe))
+        {
+            return false;
+        }
+
+        Apply(enabled: true);
+        return true;
     }
 }

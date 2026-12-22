@@ -14,6 +14,7 @@ profiles/              built-in HID profiles, embedded in the executable
 - `BatteryMonitor`: reads providers in priority order, merges readings by device id (the first provider wins), isolates a failing provider and evaluates alerts. The UI owns the polling timer.
 - `LowBatteryAlerts`: alerts once when a device reaches its threshold, re-arms only after it climbs `RearmMargin` (5) points above it.
 - `AppSettings` / `ISettingsStore`: global threshold, per-device overrides, theme, poll interval, autostart.
+- `LaunchPolicy`: what a launch shows (nothing, the settings, or the settings with the first-run hint) and the format of the autostart command.
 - `HidBatteryProfile`: declarative vendor protocol (request bytes, response match, battery byte) and its decoding.
 - `HeadsetControlOutput`: parser for `headsetcontrol -b -o json`.
 
@@ -41,6 +42,19 @@ Windows keeps a paired Bluetooth device and its last battery level after it disc
 `BluetoothConnection.ShouldReport` (Core) decides: any connected node reports the device, otherwise any disconnected node skips it, and a device whose state is unknown is still reported.
 
 Everything uses P/Invoke into Windows DLLs: no NuGet packages and no WinRT projection, which keeps the framework-dependent executable under 1 MB.
+
+## Launching
+
+| Launch | Result |
+|---|---|
+| Another instance is running | `SingleInstance` signals it to open or focus the settings window, then the new process exits. With `--background` it just exits |
+| `--background` (the *Start with Windows* entry) | Tray icons only |
+| No settings file yet (first run) | Settings window with the hint on keeping the icon visible; the settings file is then created |
+| Any other launch | Settings window |
+
+Versions up to 0.3.0 wrote the Run entry without `--background`. When such an entry points to the running executable, `StartupRegistration.MigrateLegacyEntry` rewrites it and that one launch stays silent, because it cannot be told apart from Windows signing in.
+
+The Start menu shortcut (`StartMenuShortcut`, `IShellLinkW`) is not a setting: the switch reflects whether the `.lnk` file exists.
 
 ## UI
 

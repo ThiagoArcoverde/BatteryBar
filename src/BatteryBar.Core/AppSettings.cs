@@ -66,6 +66,9 @@ public sealed record AppSettings
 /// <summary>Port: persistence for <see cref="AppSettings"/>.</summary>
 public interface ISettingsStore
 {
+    /// <summary>False until the first save: BatteryBar has not run for this user yet.</summary>
+    bool Exists { get; }
+
     Task<AppSettings> LoadAsync(CancellationToken cancellationToken);
 
     Task SaveAsync(AppSettings settings, CancellationToken cancellationToken);

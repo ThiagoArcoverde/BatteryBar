@@ -13,9 +13,11 @@ internal sealed class JsonSettingsStore(string path) : ISettingsStore
         Converters = { new JsonStringEnumConverter() },
     };
 
+    public bool Exists => File.Exists(path);
+
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken)
     {
-        if (!File.Exists(path))
+        if (!Exists)
         {
             return new AppSettings();
         }
