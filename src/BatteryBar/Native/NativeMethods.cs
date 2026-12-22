@@ -17,6 +17,9 @@ internal static class NativeMethods
 
     public const int HidpStatusSuccess = 0x00110000;
 
+    /// <summary>ASFW_ANY</summary>
+    public const uint AnyProcess = uint.MaxValue;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct DevPropKey(Guid fmtid, uint pid)
     {
@@ -195,4 +198,7 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool DestroyIcon(IntPtr icon);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool AllowSetForegroundWindow(uint processId);
 }

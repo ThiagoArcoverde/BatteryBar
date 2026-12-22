@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using BatteryBar.Core;
@@ -19,13 +20,14 @@ public partial class SettingsWindow : Window
     private IReadOnlyList<BatteryReading> _readings = [];
     private bool _loading;
 
-    internal SettingsWindow(Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh)
+    internal SettingsWindow(Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, bool welcome)
     {
         _getSettings = getSettings;
         _saveSettings = saveSettings;
         InitializeComponent();
         ApplyTexts();
         LoadSettings();
+        WelcomeCard.Visibility = welcome ? Visibility.Visible : Visibility.Collapsed;
 
         AlertsMasterSwitch.Click += (_, _) =>
         {
@@ -43,6 +45,8 @@ public partial class SettingsWindow : Window
         IntervalCombo.SelectionChanged += (_, _) =>
             Save(s => s with { PollIntervalSeconds = ((Option<int>)IntervalCombo.SelectedItem).Value });
         StartupSwitch.Click += (_, _) => Save(s => s with { StartWithWindows = StartupSwitch.IsChecked == true });
+        StartMenuSwitch.Click += (_, _) => ApplyStartMenu();
+        TaskbarSettingsButton.Click += (_, _) => Open("ms-settings:taskbar");
 
         RefreshButton.Click += (_, _) => refresh();
         ExportHidButton.Click += (_, _) => Open(HidReport.Write(AppPaths.HidReportFile));
@@ -58,6 +62,7 @@ public partial class SettingsWindow : Window
     {
         _readings = readings;
         var settings = _getSettings();
+        NoDevicesText.Text = Strings.NoDevices;
         DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, update => Save(update))).ToArray();
         NoDevicesCard.Visibility = readings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SummaryText.Text = Strings.Summary(readings.Count, DateTime.Now);
@@ -67,7 +72,11 @@ public partial class SettingsWindow : Window
     {
         RefreshButton.ToolTip = Strings.RefreshNow;
         DevicesTitle.Text = Strings.Devices;
-        NoDevicesText.Text = Strings.NoDevices;
+        // Replaced by the first readings.
+        NoDevicesText.Text = Strings.Searching;
+        WelcomeTitle.Text = Strings.WelcomeTitle;
+        WelcomeHint.Text = Strings.WelcomeHint;
+        TaskbarSettingsButton.Content = Strings.TaskbarSettings;
         AlertsTitle.Text = Strings.Alerts;
         AlertsMasterLabel.Text = Strings.AlertsMaster;
         AlertsMasterHint.Text = Strings.AlertsMasterHint;
@@ -80,6 +89,8 @@ public partial class SettingsWindow : Window
         IntervalHint.Text = Strings.RefreshHint;
         StartupLabel.Text = Strings.StartWithWindows;
         StartupHint.Text = Strings.StartupHint;
+        StartMenuLabel.Text = Strings.ShowInStartMenu;
+        StartMenuHint.Text = Strings.StartMenuHint;
         MissingTitle.Text = Strings.MissingDevice;
         MissingHint.Text = Strings.MissingDeviceHint;
         ExportHidButton.Content = Strings.ExportHid;
@@ -111,11 +122,26 @@ public partial class SettingsWindow : Window
         IntervalCombo.SelectedItem = intervals.First(i => i.Value == settings.PollIntervalSeconds);
 
         StartupSwitch.IsChecked = settings.StartWithWindows;
+        StartMenuSwitch.IsChecked = StartMenuShortcut.Exists;
         ApplyAlertsState();
         _loading = false;
     }
 
     private void ApplyAlertsState() => ThresholdRow.IsEnabled = AlertsMasterSwitch.IsChecked == true;
+
+    private void ApplyStartMenu()
+    {
+        try
+        {
+            StartMenuShortcut.Apply(StartMenuSwitch.IsChecked == true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            // A locked-down profile must not crash the app; the switch goes back to what is really there.
+        }
+
+        StartMenuSwitch.IsChecked = StartMenuShortcut.Exists;
+    }
 
     private void Save(Func<AppSettings, AppSettings> update)
     {

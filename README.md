@@ -29,7 +29,7 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 - **Many sources.** BatteryBar reads Bluetooth, standard HID and vendor protocols (Logitech, Razer, plus JSON profiles for other 2.4 GHz dongles).
 - **Modern settings window.** Fluent design in light and dark themes, following Windows or forced.
 - **Lightweight.** The executable is about 0.3 MB, there are no dependencies beyond .NET, and you choose the polling interval (30 s to 5 min). Devices that push their battery level update the tray immediately.
-- **Starts with Windows**, per user, with no admin rights.
+- **Starts with Windows** and shows up in the **Start menu** if you want it to, per user, with no admin rights.
 - **English and Portuguese** UI, following the Windows language.
 
 ## Supported devices
@@ -61,19 +61,25 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
    - `BatteryBar-win-x64-standalone.zip` (about 65 MB) runs with nothing else installed.
    - ARM64 builds (`win-arm64`) are also available.
    - `SHA256SUMS.txt` lets you verify the downloads.
-2. Extract the zip anywhere and run `BatteryBar.exe`.
-3. To start BatteryBar automatically, enable *Start with Windows* in the settings.
+2. Extract the zip to a folder you will keep and run `BatteryBar.exe`. The first run opens the settings window.
+3. Optional, in the settings:
+   - *Start with Windows* starts BatteryBar when you sign in, without opening the window;
+   - *Show in Start menu* adds a shortcut, so you can find BatteryBar in Windows search and pin it.
 
-**Uninstall:** turn off *Start with Windows*, exit BatteryBar from its tray menu and delete its folder and `%APPDATA%\BatteryBar`.
+If you move the folder later, turn both options off and on again so they point to the new place.
+
+**Uninstall:** turn off *Start with Windows* and *Show in Start menu*, exit BatteryBar from its tray menu and delete its folder and `%APPDATA%\BatteryBar`.
 
 ## Usage
 
+- **Open BatteryBar again** (from the Start menu or `BatteryBar.exe`) to show the settings window. Only one copy keeps running.
+- **Can't see the icon?** Windows 11 may hide it under the `^` arrow next to the clock. Drag it to the taskbar, or turn it on in *Settings → Personalization → Taskbar → Other system tray icons*.
 - **Left-click** a battery icon to open the settings. **Right-click** it for the menu: *Refresh now*, *Settings*, *Exit*.
 - **Hover** over an icon to see the device name, its exact level and when it was last read.
 - In **Settings** you can:
   - choose for each device whether it shows in the taskbar, whether it alerts, its own threshold and its type (icon);
   - turn all alerts on or off and set the default threshold;
-  - pick the theme, the polling interval and whether BatteryBar starts with Windows.
+  - pick the theme, the polling interval, whether BatteryBar starts with Windows and whether it shows in the Start menu.
 
 | File | What it holds |
 |---|---|

@@ -12,28 +12,35 @@ public partial class App : Application
 {
     private readonly CancellationTokenSource _shutdown = new();
     private readonly DispatcherTimer _timer = new();
-    private Mutex? _singleInstance;
+    private SingleInstance? _singleInstance;
     private ISettingsStore _store = null!;
     private AppSettings _settings = new();
     private BatteryMonitor _monitor = null!;
     private ProfileHidBatteryProvider? _profileProvider;
     private TrayController? _tray;
     private SettingsWindow? _window;
-    private IReadOnlyList<BatteryReading> _readings = [];
+    private IReadOnlyList<BatteryReading>? _readings;
     private bool _refreshing;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        _singleInstance = new Mutex(initiallyOwned: true, @"Local\BatteryBar.SingleInstance", out var isFirst);
-        if (!isFirst)
+        var background = LaunchPolicy.IsBackground(e.Args);
+        _singleInstance = new SingleInstance();
+        if (!_singleInstance.IsFirst)
         {
+            if (!background)
+            {
+                _singleInstance.ActivateFirst();
+            }
+
             Shutdown();
             return;
         }
 
         _store = new JsonSettingsStore(AppPaths.SettingsFile);
+        var firstRun = !_store.Exists;
         _settings = await _store.LoadAsync(_shutdown.Token);
         ApplyTheme(_settings.Theme);
 
@@ -60,6 +67,20 @@ public partial class App : Application
         _timer.Interval = TimeSpan.FromSeconds(_settings.PollIntervalSeconds);
         _timer.Tick += async (_, _) => await RefreshAsync();
         _timer.Start();
+
+        var view = LaunchPolicy.ViewFor(background, StartupRegistration.MigrateLegacyEntry(), firstRun);
+        if (view == LaunchView.Welcome)
+        {
+            // Creates the settings file, which marks the first run as done.
+            await _store.SaveAsync(_settings, _shutdown.Token);
+        }
+
+        if (view != LaunchView.None)
+        {
+            ShowSettings(welcome: view == LaunchView.Welcome);
+        }
+
+        _singleInstance.Listen(() => Dispatcher.BeginInvoke(() => ShowSettings()));
 
         await RefreshAsync();
     }
@@ -104,13 +125,17 @@ public partial class App : Application
         }
     }
 
-    private void ShowSettings()
+    private void ShowSettings(bool welcome = false)
     {
         if (_window is null)
         {
-            _window = new SettingsWindow(() => _settings, OnSettingsChanged, () => _ = RefreshAsync());
+            _window = new SettingsWindow(() => _settings, OnSettingsChanged, () => _ = RefreshAsync(), welcome);
             _window.Closed += (_, _) => _window = null;
-            _window.ShowReadings(_readings);
+            if (_readings is not null)
+            {
+                _window.ShowReadings(_readings);
+            }
+
             _window.Show();
         }
 
@@ -142,7 +167,7 @@ public partial class App : Application
             _timer.Interval = TimeSpan.FromSeconds(_settings.PollIntervalSeconds);
         }
 
-        _tray?.Update(_readings, _settings);
+        _tray?.Update(_readings ?? [], _settings);
         await _store.SaveAsync(_settings, _shutdown.Token);
     }
 
@@ -154,7 +179,7 @@ public partial class App : Application
             Dispatcher.BeginInvoke(() =>
             {
                 _tray?.ApplyMenuTheme();
-                _tray?.Update(_readings, _settings);
+                _tray?.Update(_readings ?? [], _settings);
             });
         }
     }
