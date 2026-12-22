@@ -73,6 +73,57 @@ internal static class NativeMethods
         public ushort NumberFeatureDataIndices;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BluetoothDeviceSearchParams
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool ReturnAuthenticated;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool ReturnRemembered;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool ReturnUnknown;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool ReturnConnected;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool IssueInquiry;
+        public byte TimeoutMultiplier;
+        public IntPtr Radio;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SystemTime
+    {
+        public ushort Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct BluetoothDeviceInfo
+    {
+        public int Size;
+        public ulong Address;
+        public uint ClassOfDevice;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool Connected;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool Remembered;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool Authenticated;
+        public SystemTime LastSeen;
+        public SystemTime LastUsed;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)]
+        public string Name;
+    }
+
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    public static extern IntPtr BluetoothFindFirstDevice(ref BluetoothDeviceSearchParams search, ref BluetoothDeviceInfo device);
+
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    public static extern bool BluetoothFindNextDevice(IntPtr find, ref BluetoothDeviceInfo device);
+
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    public static extern bool BluetoothFindDeviceClose(IntPtr find);
+
     [DllImport("setupapi.dll", SetLastError = true)]
     public static extern IntPtr SetupDiGetClassDevsW(IntPtr classGuid, IntPtr enumerator, IntPtr hwndParent, int flags);
 

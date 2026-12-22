@@ -1,4 +1,5 @@
 using BatteryBar.Core;
+using BatteryBar.Native;
 using static BatteryBar.Native.NativeMethods;
 
 namespace BatteryBar.Providers;
@@ -15,9 +16,14 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
     private static readonly DevPropKey NameKey = new(new Guid("B725F130-47EF-101A-A5F1-02608C9EEBAC"), 10);
     private static readonly DevPropKey ClassOfDeviceKey = new(new Guid("2BD67D8B-8BEB-48D5-87E0-6CDA3428040A"), 10);
 
+    // Not in the SDK headers, but used by other projects as the connection state (true = connected).
+    // Used only for LE, which the documented Win32 Bluetooth API does not cover.
+    private static readonly DevPropKey IsConnectedKey = new(new Guid("83DA6326-97A6-4088-9453-A1923F573B29"), 15);
+
     private const uint DevPropTypeByte = 0x03;
     private const uint DevPropTypeUInt32 = 0x07;
     private const uint DevPropTypeGuid = 0x0D;
+    private const uint DevPropTypeBoolean = 0x11;
     private const uint DevPropTypeString = 0x12;
 
     public Task<IReadOnlyList<BatteryReading>> ReadAsync(CancellationToken cancellationToken) =>
@@ -33,6 +39,8 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
 
         // A headset shows up as several device nodes (hands-free, audio sink, ...) sharing a container.
         var containers = new Dictionary<Guid, (int? Battery, string? DeviceName, string? AnyName, DeviceKind Kind)>();
+        var leStates = new List<(Guid Container, ConnectionState State)>();
+        var classicAddresses = new List<(Guid Container, ulong Address)>();
         try
         {
             var info = new SpDevInfoData { CbSize = System.Runtime.InteropServices.Marshal.SizeOf<SpDevInfoData>() };
@@ -72,6 +80,20 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
                     entry.Battery = Math.Max(entry.Battery ?? 0, battery);
                 }
 
+                if (BluetoothConnection.ClassicAddress(instanceId) is { } address)
+                {
+                    classicAddresses.Add((container, address));
+                }
+                else if (instanceId.StartsWith(@"BTHLE\DEV_", StringComparison.OrdinalIgnoreCase))
+                {
+                    leStates.Add((container, GetBoolean(set, ref info, IsConnectedKey) switch
+                    {
+                        true => ConnectionState.Connected,
+                        false => ConnectionState.Disconnected,
+                        null => ConnectionState.Unknown,
+                    }));
+                }
+
                 containers[container] = entry;
             }
         }
@@ -80,9 +102,21 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
             SetupDiDestroyDeviceInfoList(set);
         }
 
+        var withBattery = containers.Where(c => c.Value.Battery is not null).ToArray();
+        if (withBattery.Length == 0)
+        {
+            return [];
+        }
+
+        var classicStates = BluetoothDevices.ClassicConnectionStates();
+        var states = classicAddresses
+            .Select(c => (c.Container, State: classicStates.GetValueOrDefault(c.Address, ConnectionState.Unknown)))
+            .Concat(leStates)
+            .ToLookup(s => s.Container, s => s.State);
+
         var now = DateTimeOffset.Now;
-        return containers
-            .Where(c => c.Value.Battery is not null)
+        return withBattery
+            .Where(c => BluetoothConnection.ShouldReport(states[c.Key]))
             .Select(c => new BatteryReading(
                 DeviceIds.Bluetooth(c.Key),
                 c.Value.DeviceName ?? c.Value.AnyName ?? "Bluetooth device",
@@ -107,6 +141,9 @@ internal sealed class BluetoothBatteryProvider : IBatteryProvider
 
     private static int? GetByte(IntPtr set, ref SpDevInfoData info, DevPropKey key) =>
         GetProperty(set, ref info, key, DevPropTypeByte) is [var value, ..] ? value : null;
+
+    private static bool? GetBoolean(IntPtr set, ref SpDevInfoData info, DevPropKey key) =>
+        GetProperty(set, ref info, key, DevPropTypeBoolean) is [var value, ..] ? value != 0 : null;
 
     private static uint? GetUInt32(IntPtr set, ref SpDevInfoData info, DevPropKey key) =>
         GetProperty(set, ref info, key, DevPropTypeUInt32) is { Length: >= 4 } bytes ? BitConverter.ToUInt32(bytes) : null;

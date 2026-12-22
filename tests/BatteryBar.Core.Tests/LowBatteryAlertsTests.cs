@@ -43,6 +43,27 @@ public class LowBatteryAlertsTests
     }
 
     [Fact]
+    public void Device_that_disappears_and_returns_still_low_does_not_alert_again()
+    {
+        var alerts = new LowBatteryAlerts();
+        alerts.Evaluate([Reading(15)], Settings);
+
+        Assert.Empty(alerts.Evaluate([], Settings));
+        Assert.Empty(alerts.Evaluate([Reading(15)], Settings));
+    }
+
+    [Fact]
+    public void Device_recharged_while_away_alerts_on_the_next_discharge()
+    {
+        var alerts = new LowBatteryAlerts();
+        alerts.Evaluate([Reading(15)], Settings);
+        alerts.Evaluate([], Settings);
+
+        Assert.Empty(alerts.Evaluate([Reading(90)], Settings));
+        Assert.Single(alerts.Evaluate([Reading(20)], Settings));
+    }
+
+    [Fact]
     public void Uses_per_device_threshold_and_respects_disabled_alerts()
     {
         var settings = Settings
