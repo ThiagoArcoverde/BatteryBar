@@ -29,7 +29,7 @@ Mouse, headset, teclado e controle têm cada um a sua bateria e, muitas vezes, u
 - **Cores fáceis de entender:** vermelho é baixa, laranja é média, azul é alta e verde é carregando.
 - **Alertas de bateria baixa**, com um limite para todos ou um por dispositivo. Cada descarga avisa uma vez só.
 - **Várias fontes:** Bluetooth, HID padrão, protocolos da Logitech e da Razer e perfis JSON para outros dongles 2.4 GHz.
-- **Adicione um dispositivo que falta** com um [pedido guiado](#adicionar-um-dispositivo), ou ensine um dongle novo com um pequeno [perfil JSON](docs/hid-profiles.md) (em inglês).
+- **Adicione um dispositivo que falta** com [detecção ou um pedido guiado](#adicionar-um-dispositivo), ou ensine um dongle novo com um pequeno [perfil JSON](docs/hid-profiles.md) (em inglês).
 - **Leve:** o download principal tem cerca de 0,2 MB e nenhuma dependência de terceiros. Você escolhe o intervalo de leitura, de 30 segundos a 5 minutos.
 - **Atualização pelo próprio app**, conferida pelo hash publicado, com volta à versão anterior se a nova não abrir.
 - **Temas claro e escuro**, em português e inglês, seguindo o Windows.
@@ -96,8 +96,11 @@ Abra *Configurações → Falta algum dispositivo? → Adicionar dispositivo*. V
 </picture>
 
 1. **Escolha o seu dispositivo.** Não sabe qual é? Tire da USB, coloque de novo, e o BatteryBar descobre.
-2. **Peça suporte.** O BatteryBar escreve o pedido e mostra tudo antes de enviar: só o dispositivo escolhido, sem número de série. Você envia pelo navegador ou copia. Comentários na issue podem ser em português.
-3. **Adicione o perfil que receber.** Solte o arquivo na janela ou cole o texto. Ele funciona na hora. Se o perfil envia comandos ao dispositivo, o BatteryBar pergunta antes.
+2. **Tente detectar.** Digite o nível que o programa do fabricante mostra. O BatteryBar escuta o dispositivo por três minutos e procura esse nível. Ele nunca envia nada ao dispositivo. Só funciona com dispositivos que informam o nível sozinhos.
+3. **Não encontrou? Peça suporte.** O BatteryBar escreve o pedido e mostra tudo antes de enviar: só o dispositivo escolhido, sem número de série. O que o dispositivo enviou só entra se você quiser. Você envia pelo navegador ou copia. Comentários na issue podem ser em português.
+4. **Adicione o perfil que receber.** Solte o arquivo na janela ou cole o texto. Ele funciona na hora. Se o perfil envia comandos ao dispositivo, o BatteryBar pergunta antes.
+
+Um perfil detectado começa *em teste*, porque um número igual pode ser coincidência. Quando o nível mudar, escolha *Conferir* ao lado dele nas configurações: confirme se ainda estiver certo ou descarte. Um perfil confirmado pode ser compartilhado para ajudar outras pessoas.
 
 Alguns dispositivos não informam a bateria de jeito nenhum, então nem todo pedido termina em um perfil.
 

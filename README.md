@@ -29,7 +29,7 @@ It is a single small executable: no installer, no background service, no account
 - **Colors at a glance:** red is low, amber is medium, blue is high and green is charging.
 - **Low battery alerts**, with one limit for everything or a limit per device. Each discharge alerts once, so a level hovering around the limit does not spam you.
 - **Many sources:** Bluetooth, standard HID, Logitech and Razer protocols, and JSON profiles for other 2.4 GHz dongles.
-- **Add a missing device** with a [guided request](#adding-a-device), or teach it a new dongle with a small [JSON profile](docs/hid-profiles.md).
+- **Add a missing device** with [detection or a guided request](#adding-a-device), or teach it a new dongle with a small [JSON profile](docs/hid-profiles.md).
 - **Light on your PC:** the main download is about 0.2 MB and has no third-party dependencies. You choose how often it reads the batteries, from 30 seconds to 5 minutes.
 - **Updates from the app**, checked against the published hash, with the previous version restored if the new one does not start.
 - **Light and dark themes**, in English and Portuguese, following Windows.
@@ -165,8 +165,11 @@ Open *Settings → Missing a device? → Add device*. No file to write and no pr
 </picture>
 
 1. **Choose your device.** Not sure which one it is? Unplug it, plug it back in, and BatteryBar finds it.
-2. **Ask for support.** BatteryBar writes the request and shows it before anything is sent: only the chosen device, no serial numbers. You send it from your browser, or copy it.
-3. **Add the profile you receive.** Drop the file on the window or paste its text. It works right away. If the profile sends commands to the device, BatteryBar asks you first.
+2. **Try to detect it.** Type the battery level that the vendor's software shows. BatteryBar listens to the device for three minutes and looks for that level. It never sends anything to it. This only works for devices that report their level on their own.
+3. **Not found? Ask for support.** BatteryBar writes the request and shows it before anything is sent: only the chosen device, no serial numbers. What the device sent is only included if you choose so. You send the request from your browser, or copy it.
+4. **Add the profile you receive.** Drop the file on the window or paste its text. It works right away. If the profile sends commands to the device, BatteryBar asks you first.
+
+A detected profile starts as *being tested*, because an equal number can be a coincidence. Once the level changes, choose *Check* next to it in the settings: confirm it if it still matches, or discard it. You can share a confirmed profile so that others get it too.
 
 Some devices do not report their battery at all, so not every request ends in a profile.
 

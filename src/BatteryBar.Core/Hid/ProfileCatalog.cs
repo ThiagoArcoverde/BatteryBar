@@ -1,14 +1,36 @@
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using BatteryBar.Core.Providers;
 
 namespace BatteryBar.Core.Hid;
 
 /// <summary>A file in the user's profiles folder, usable or not.</summary>
-public sealed record InstalledProfile(string FileName, ProfileFileContent Content)
+public sealed partial record InstalledProfile(string FileName, ProfileFileContent Content)
 {
+    /// <summary>
+    /// The level at which BatteryBar found the profile by itself, while the user has not confirmed it at another one.
+    /// Kept in the file name (<c>mouse.testing-42.json</c>), so that the profile format stays the same and the mark
+    /// cannot get separated from the file.
+    /// </summary>
+    // Not stored: "with" would copy the level to the new name.
+    public int? TestLevel => TestMark().Match(FileName) is { Success: true } match
+        ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
+        : null;
+
+    /// <summary>Whether a reading can tell the profile from a coincidence: the level has to be another one.</summary>
+    public bool CanBeConfirmedBy(BatteryReading? reading) => TestLevel is { } level && reading is not null && reading.Percent != level;
+
     public string Name => ProfileCatalog.NameOf(Content.Profiles) ?? FileName;
 
     public DeviceKind Kind => Content.Profiles is [var first, ..] ? first.Kind : DeviceKind.Unknown;
+
+    internal string FileNameWithoutTestMark => TestMark().Replace(FileName, "");
+
+    internal static string MarkTest(string name, int level) => string.Create(CultureInfo.InvariantCulture, $"{name}.testing-{level}");
+
+    [GeneratedRegex(@"\.testing-([0-9]{1,3})\.json$", RegexOptions.IgnoreCase)]
+    private static partial Regex TestMark();
 }
 
 /// <summary>A profile that was checked and can be installed.</summary>
@@ -118,9 +140,10 @@ public sealed class ProfileCatalog(string directory, IReadOnlyList<HidBatteryPro
             Overlap(builtIn, content.Profiles)), null);
     }
 
+    /// <param name="testLevel">For a profile that is still to be confirmed: the level at which it was found.</param>
     /// <exception cref="IOException">The folder cannot be written to.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be written to.</exception>
-    public InstalledProfile Install(ProfileInstallation installation)
+    public InstalledProfile Install(ProfileInstallation installation, int? testLevel = null)
     {
         Directory.CreateDirectory(directory);
         var temporary = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
@@ -132,7 +155,7 @@ public sealed class ProfileCatalog(string directory, IReadOnlyList<HidBatteryPro
                 _delete(replaced);
             }
 
-            var target = FreePath(FileNameFor(installation));
+            var target = FreePath(FileNameFor(installation), testLevel);
             File.Move(temporary, target);
             Reload();
             return _files[Path.GetFileName(target)].File;
@@ -142,6 +165,38 @@ public sealed class ProfileCatalog(string directory, IReadOnlyList<HidBatteryPro
             File.Delete(temporary);
         }
     }
+
+    /// <summary>The user agreed that a profile being tested still matches at another level.</summary>
+    /// <exception cref="IOException">The file cannot be renamed.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file cannot be renamed.</exception>
+    public InstalledProfile Confirm(InstalledProfile file, BatteryReading reading)
+    {
+        if (!file.CanBeConfirmedBy(reading))
+        {
+            throw new ArgumentException("The level has not changed since the profile was found.", nameof(reading));
+        }
+
+        var target = FreePath(Path.GetFileNameWithoutExtension(file.FileNameWithoutTestMark), testLevel: null);
+        File.Move(Path.Combine(directory, file.FileName), target);
+        var name = Path.GetFileName(target);
+        if (_files.Remove(file.FileName, out var known))
+        {
+            // Same instances under the new name, so that the provider keeps listening.
+            _files[name] = (known.Text, known.File with { FileName = name });
+        }
+
+        Reload();
+        return _files[name].File;
+    }
+
+    /// <summary>The content of an installed file, as it is in use.</summary>
+    public string TextOf(InstalledProfile file) => _files.TryGetValue(file.FileName, out var known) ? known.Text : "";
+
+    /// <summary>The reading comes from a profile that is still to be confirmed.</summary>
+    public bool IsBeingTested(BatteryReading reading) =>
+        reading.Source == ProfileHidBatteryProvider.Source
+        && Installed.Any(f => f.TestLevel is not null && f.Content.Profiles.Any(p =>
+            p.ProductIds.Any(id => DeviceIds.Usb(p.VendorIdValue, HexBytes.ParseNumber(id)) == reading.DeviceId)));
 
     /// <exception cref="IOException">The file cannot be deleted.</exception>
     /// <exception cref="UnauthorizedAccessException">The file cannot be deleted.</exception>
@@ -234,15 +289,18 @@ public sealed class ProfileCatalog(string directory, IReadOnlyList<HidBatteryPro
         return name.Length == 0 || name == device ? $"profile-{device}" : $"{name}-{device}";
     }
 
-    private string FreePath(string name)
+    private string FreePath(string name, int? testLevel)
     {
-        var path = Path.Combine(directory, $"{name}.json");
+        var path = PathOf(name);
         for (var i = 2; File.Exists(path); i++)
         {
-            path = Path.Combine(directory, $"{name}-{i}.json");
+            path = PathOf($"{name}-{i}");
         }
 
         return path;
+
+        string PathOf(string unique) => Path.Combine(
+            directory, $"{(testLevel is { } level ? InstalledProfile.MarkTest(unique, level) : unique)}.json");
     }
 
     private string[] Paths()
