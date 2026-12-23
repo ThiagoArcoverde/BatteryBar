@@ -67,6 +67,11 @@ public sealed class ProfileHidBatteryProvider(
             {
                 // Device asleep, unplugged or busy; try again next poll.
             }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The device never accepted the request within the timeout. Only our own timeout ends here: a
+                // cancellation that escapes is taken for a shutdown by the callers.
+            }
         }
 
         var now = _time.GetLocalNow();

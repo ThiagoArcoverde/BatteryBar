@@ -100,6 +100,29 @@ public class ProfileHidBatteryProviderTests
     }
 
     [Fact]
+    public async Task Request_that_is_never_accepted_does_not_stop_the_other_devices()
+    {
+        var stuck = Device("a");
+        stuck.WritesHang = true;
+        var device = Device("b");
+        device.OnWrite = _ => device.Push(5, 2, 80, 0);
+
+        Assert.Equal(80, Assert.Single(await Read(Provider(InputProfile(timeoutMs: 50), stuck, device))).Percent);
+        Assert.Equal(0, stuck.OpenChannels);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_refresh_is_still_reported_to_the_caller()
+    {
+        var device = Device();
+        device.WritesHang = true;
+        using var stop = new CancellationTokenSource(50);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Provider(InputProfile(), device).ReadAsync(stop.Token));
+    }
+
+    [Fact]
     public async Task Collection_that_cannot_be_opened_falls_back_to_the_next_one()
     {
         var refused = Device("a");
