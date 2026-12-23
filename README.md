@@ -94,6 +94,7 @@ Get-FileHash .\BatteryBar-win-x64.zip -Algorithm SHA256
 | **Attack Shark** | Mice on the "2.4G Wireless Device" receiver (`1D57:FA60`) | Supported (built-in profile). If yours always shows 10% or less, see [level scale](docs/hid-profiles.md#attack-shark-level-scale) |
 | **Ajazz** | AJ139 V2 / V2 MC mouse, through the 2.4 GHz receiver or the cable (not over Bluetooth: the mouse does not report its battery there) | Experimental: not yet tested on hardware |
 | **Ajazz / Inphic** | Mice on the "Wireless-Receiver" 2.4 GHz receiver (`249A:5C2F`), including the Inphic IN9 series (not over the cable) | An Ajazz owner confirmed that the mouse shows up; exact model and level not yet compared with the vendor software. Inphic not tested with BatteryBar |
+| **HyperX** | Pulsefire Haste Wireless mouse (first version), through the 2.4 GHz receiver (`03F0:028E`) or the cable | An owner confirmed that the mouse shows up; level not yet compared with the vendor software |
 | **Headsets via [HeadsetControl](https://github.com/Sapd/HeadsetControl)** | Many SteelSeries, Logitech, HyperX, Corsair, ... headsets | Supported if `headsetcontrol.exe` is next to BatteryBar or on `PATH` |
 | **Standard HID** (any brand) | Devices that report the HID *Battery Strength* usage | Supported |
 | **Corsair** wireless (Slipstream / iCUE) | | Not yet: the protocol could not be confirmed from public sources (see [docs/vendor-protocols.md](docs/vendor-protocols.md#corsair-not-supported-yet)) |

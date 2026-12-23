@@ -118,6 +118,48 @@ public class BuiltInProfilesTests
         Assert.False(For(0xA8A5, 0x2255, 0xFF01, 0x10).TryDecode(Convert.FromHexString(hex), out _));
     }
 
+    private static HidBatteryProfile PulsefireHaste => For(0x03F0, 0x028E, 0xFF00, 1);
+
+    // The first answer is from the protocol notes of github.com/okms/haste-control, read from a real mouse, with the
+    // report ID 00 prepended. The others change single bytes of it.
+    [Theory]
+    [InlineData("00510000094E000A1B00920F0204", 78, false)]
+    [InlineData("00510000094E010A1B00920F0204", 78, true)]
+    [InlineData("005100000964020A1B00920F0204", 100, true)]
+    [InlineData("005100000901000A1B00920F0204", 1, false)]
+    public void Pulsefire_haste_wireless_battery_answer(string hex, int percent, bool charging)
+    {
+        Assert.True(PulsefireHaste.TryDecode(Convert.FromHexString(hex), out var state));
+        Assert.Equal(new HidBatteryState(percent, charging), state);
+    }
+
+    [Theory]
+    [InlineData("0051000002ECAC0000000000")] // "no data"
+    [InlineData("00FF03000001000000000000")] // pushed when the mouse wakes up
+    [InlineData("004600000101000000000000")] // answer to another command
+    [InlineData("005100000900000A1B00920F")] // no level
+    public void Pulsefire_haste_wireless_other_reports_are_ignored(string hex) =>
+        Assert.False(PulsefireHaste.TryDecode(Convert.FromHexString(hex), out _));
+
+    [Theory]
+    [InlineData(0x028E)] // receiver
+    [InlineData(0x048E)] // cable
+    public void Pulsefire_haste_wireless_sends_only_the_read_command(int productId)
+    {
+        var request = For(0x03F0, productId, 0xFF00, 1).BuildRequest(65)!;
+
+        Assert.Equal(65, request.Length);
+        Assert.Equal(0x51, request[1]);
+        Assert.All(request.Where((_, i) => i != 1), b => Assert.Equal(0, b));
+    }
+
+    [Theory]
+    [InlineData(0x0001, 0x0002)]
+    [InlineData(0x0001, 0x0006)]
+    [InlineData(0x000C, 0x0001)]
+    public void Pulsefire_haste_wireless_ignores_the_other_collections(int usagePage, int usage) =>
+        Assert.DoesNotContain(All, p => p.Matches(0x03F0, 0x028E, usagePage, usage));
+
     private static HidBatteryProfile WirelessReceiver249A => For(0x249A, 0x5C2F, 0x0001, 0x0000);
 
     // Captured on 249A:5C2F (github.com/Uwith/inphic-mouse-macos, docs/STATUS.md), with the report ID 00 prepended.
