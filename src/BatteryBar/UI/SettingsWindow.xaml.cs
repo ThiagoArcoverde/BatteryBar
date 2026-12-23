@@ -3,13 +3,18 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Media;
 using BatteryBar.Core;
 using BatteryBar.Infrastructure;
 
 namespace BatteryBar.UI;
 
-internal sealed record Option<T>(T Value, string Label);
+internal sealed record Option<T>(T Value, string Label)
+{
+    // Screen readers announce a combo item by its ToString().
+    public override string ToString() => Label;
+}
 
 public partial class SettingsWindow : Window
 {
@@ -42,6 +47,8 @@ public partial class SettingsWindow : Window
         };
         ThemeCombo.SelectionChanged += (_, _) =>
             Save(s => s with { Theme = ((Option<ThemePreference>)ThemeCombo.SelectedItem).Value });
+        PercentageSizeCombo.SelectionChanged += (_, _) =>
+            Save(s => s with { PercentageSize = ((Option<PercentageSize>)PercentageSizeCombo.SelectedItem).Value });
         IntervalCombo.SelectionChanged += (_, _) =>
             Save(s => s with { PollIntervalSeconds = ((Option<int>)IntervalCombo.SelectedItem).Value });
         StartupSwitch.Click += (_, _) => Save(s => s with { StartWithWindows = StartupSwitch.IsChecked == true });
@@ -85,6 +92,9 @@ public partial class SettingsWindow : Window
         GeneralTitle.Text = Strings.General;
         ThemeLabel.Text = Strings.Theme;
         ThemeHint.Text = Strings.ThemeHint;
+        PercentageSizeLabel.Text = Strings.PercentageSizeLabel;
+        PercentageSizeHint.Text = Strings.PercentageSizeHint;
+        AutomationProperties.SetName(PercentageSizeCombo, Strings.PercentageSizeLabel);
         IntervalLabel.Text = Strings.RefreshEvery;
         IntervalHint.Text = Strings.RefreshHint;
         StartupLabel.Text = Strings.StartWithWindows;
@@ -115,6 +125,15 @@ public partial class SettingsWindow : Window
         ];
         ThemeCombo.ItemsSource = themes;
         ThemeCombo.SelectedItem = themes.First(t => t.Value == settings.Theme);
+
+        Option<PercentageSize>[] percentageSizes =
+        [
+            new(PercentageSize.Small, Strings.PercentageSizeSmall),
+            new(PercentageSize.Large, Strings.PercentageSizeLarge),
+            new(PercentageSize.NumberOnly, Strings.PercentageSizeNumberOnly),
+        ];
+        PercentageSizeCombo.ItemsSource = percentageSizes;
+        PercentageSizeCombo.SelectedItem = percentageSizes.First(p => p.Value == settings.PercentageSize);
 
         var intervals = Intervals.Union([settings.PollIntervalSeconds]).Order()
             .Select(s => new Option<int>(s, Strings.Seconds(s))).ToArray();

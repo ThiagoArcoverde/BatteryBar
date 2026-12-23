@@ -16,7 +16,7 @@ internal static class TrayIconRenderer
     private static readonly Color Medium = Color.FromArgb(0xF5, 0xA5, 0x24);
     private static readonly Color Charging = Color.FromArgb(0x30, 0xC0, 0x6A);
 
-    // The glyph keeps most of the icon; the percentage badge takes the bottom-right corner.
+    // The glyph keeps most of the icon; where the percentage goes over it is decided by PercentLayout.
     private const float GlyphScale = 1f;
     private const double EdgeGamma = 0.45;
 
@@ -54,13 +54,15 @@ internal static class TrayIconRenderer
     };
 
     /// <summary>Returns an icon the caller owns; dispose it with <see cref="Release"/>.</summary>
-    public static Icon Render(int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar)
+    public static Icon Render(int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar,
+        PercentageSize percentageSize = PercentageSize.Small)
     {
-        using var bitmap = RenderBitmap(System.Windows.Forms.SystemInformation.SmallIconSize.Width, percent, level, charging, kind, lightTaskbar);
+        using var bitmap = RenderBitmap(System.Windows.Forms.SystemInformation.SmallIconSize.Width, percent, level, charging, kind, lightTaskbar, percentageSize);
         return Icon.FromHandle(bitmap.GetHicon());
     }
 
-    internal static Bitmap RenderBitmap(int size, int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar)
+    internal static Bitmap RenderBitmap(int size, int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar,
+        PercentageSize percentageSize = PercentageSize.Small)
     {
         var foreground = lightTaskbar ? Color.FromArgb(0x1F, 0x1F, 0x1F) : Color.White;
         var accent = charging ? Charging : level switch
@@ -74,8 +76,8 @@ internal static class TrayIconRenderer
         using var g = Graphics.FromImage(bitmap);
         g.Clear(Color.Transparent);
 
-        var text = percent?.ToString() ?? "?";
-        if (IconFont.Value is { } iconFont)
+        var layout = PercentLayout.Create(size, percent, percentageSize);
+        if (layout.ShowGlyph && IconFont.Value is { } iconFont)
         {
             // Drawn as hinted text, like the system's own tray glyphs: a path fill puts the thin strokes
             // between pixels and the icon comes out grey and blurry next to the network/volume icons.
@@ -91,7 +93,8 @@ internal static class TrayIconRenderer
             Embolden(bitmap, foreground);
         }
 
-        DrawBadge(bitmap, g, text, accent, size);
+        g.Flush();
+        DrawBadge(bitmap, layout, accent);
         return bitmap;
     }
 
@@ -113,64 +116,21 @@ internal static class TrayIconRenderer
         }
     }
 
-    // 3x5 pixel digits: at 16 px a vector font this small is an unreadable smudge, a pixel font stays crisp.
-    private static readonly Dictionary<char, string[]> PixelDigits = new()
+    /// <summary>Pixel digits, not text: at tray sizes a vector font is an unreadable smudge.</summary>
+    private static void DrawBadge(Bitmap bitmap, PercentLayout layout, Color color)
     {
-        ['0'] = ["111", "101", "101", "101", "111"],
-        ['1'] = ["010", "110", "010", "010", "111"],
-        ['2'] = ["111", "001", "111", "100", "111"],
-        ['3'] = ["111", "001", "111", "001", "111"],
-        ['4'] = ["101", "101", "111", "001", "001"],
-        ['5'] = ["111", "100", "111", "001", "111"],
-        ['6'] = ["111", "100", "111", "101", "111"],
-        ['7'] = ["111", "001", "001", "001", "001"],
-        ['8'] = ["111", "101", "111", "101", "111"],
-        ['9'] = ["111", "101", "111", "001", "111"],
-        ['?'] = ["111", "001", "011", "000", "010"],
-    };
-
-    /// <summary>The percentage in the bottom-right corner, with a one-pixel transparent gap cut out of the glyph around it.</summary>
-    private static void DrawBadge(Bitmap bitmap, Graphics g, string text, Color color, int size)
-    {
-        var scale = Math.Max(1, size / 16);
-        var width = (text.Length * 4 - 1) * scale;
-        var left = size - width;
-        var top = size - 5 * scale;
-
-        var pixels = new List<Rectangle>();
-        for (var c = 0; c < text.Length; c++)
+        foreach (var area in layout.Cleared)
         {
-            var rows = PixelDigits.GetValueOrDefault(text[c], PixelDigits['?']);
-            for (var y = 0; y < 5; y++)
-            for (var x = 0; x < 3; x++)
+            for (var y = area.Top; y < area.Bottom; y++)
+            for (var x = area.Left; x < area.Right; x++)
             {
-                if (rows[y][x] == '1')
-                {
-                    pixels.Add(new Rectangle(left + (c * 4 + x) * scale, top + y * scale, scale, scale));
-                }
+                bitmap.SetPixel(x, y, Color.Transparent);
             }
         }
 
-        g.Flush();
-        foreach (var p in pixels)
+        foreach (var pixel in layout.Digits)
         {
-            for (var y = p.Top - scale; y < p.Bottom + scale; y++)
-            for (var x = p.Left - scale; x < p.Right + scale; x++)
-            {
-                if (x >= 0 && y >= 0 && x < size && y < size)
-                {
-                    bitmap.SetPixel(x, y, Color.Transparent);
-                }
-            }
-        }
-
-        foreach (var p in pixels)
-        {
-            for (var y = p.Top; y < p.Bottom; y++)
-            for (var x = p.Left; x < p.Right; x++)
-            {
-                bitmap.SetPixel(x, y, color);
-            }
+            bitmap.SetPixel(pixel.X, pixel.Y, color);
         }
     }
 
