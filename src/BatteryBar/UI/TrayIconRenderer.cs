@@ -16,6 +16,9 @@ internal static class TrayIconRenderer
     private static readonly Color Medium = Color.FromArgb(0xF5, 0xA5, 0x24);
     private static readonly Color Charging = Color.FromArgb(0x30, 0xC0, 0x6A);
 
+    // Never the glyph color: the digits are drawn straight over the glyph and would merge with its strokes.
+    private static readonly Color High = Color.FromArgb(0x2F, 0x8F, 0xF0);
+
     // The glyph keeps most of the icon; where the percentage goes over it is decided by PercentLayout.
     private const float GlyphScale = 1f;
     private const double EdgeGamma = 0.45;
@@ -69,7 +72,7 @@ internal static class TrayIconRenderer
         {
             BatteryLevel.Low => Low,
             BatteryLevel.Medium => Medium,
-            _ => foreground,
+            _ => High,
         };
 
         var bitmap = new Bitmap(size, size);
@@ -119,15 +122,6 @@ internal static class TrayIconRenderer
     /// <summary>Pixel digits, not text: at tray sizes a vector font is an unreadable smudge.</summary>
     private static void DrawBadge(Bitmap bitmap, PercentLayout layout, Color color)
     {
-        foreach (var area in layout.Cleared)
-        {
-            for (var y = area.Top; y < area.Bottom; y++)
-            for (var x = area.Left; x < area.Right; x++)
-            {
-                bitmap.SetPixel(x, y, Color.Transparent);
-            }
-        }
-
         foreach (var pixel in layout.Digits)
         {
             bitmap.SetPixel(pixel.X, pixel.Y, color);

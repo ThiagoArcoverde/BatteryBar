@@ -25,7 +25,7 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 
 - **One tray icon per device.** Each icon shows the device type (mouse, headset, keyboard, controller, ...) drawn like the system's own icons, with a crisp percentage badge in the corner.
 - **Readable percentage.** *Percentage size* in *Settings → General* keeps the small badge, draws bigger digits over part of the glyph, or shows the number only.
-- **Colors at a glance.** The badge is red when the battery is low, amber when it is medium and green while it charges. It uses the taskbar's own color otherwise.
+- **Colors at a glance.** The percentage is red when the battery is low, amber when it is medium, blue when it is high and green while it charges.
 - **Low battery alerts.** Set one threshold for all devices or a threshold per device, and turn alerts off for everything with a single switch. Each discharge alerts once, so a level hovering around the limit does not spam you.
 - **Many sources.** BatteryBar reads Bluetooth, standard HID and vendor protocols (Logitech, Razer, plus JSON profiles for other 2.4 GHz dongles).
 - **Modern settings window.** Fluent design in light and dark themes, following Windows or forced.
