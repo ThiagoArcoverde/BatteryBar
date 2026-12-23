@@ -294,13 +294,16 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Style="{StaticResource RowIcon}" Text="{Binding Glyph}" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Status}" Style="{StaticResource Secondary}" />
                                     </StackPanel>
-                                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemoveProfile"
+                                    <Button Grid.Column="2" Content="{Binding CheckText}" Visibility="{Binding CheckVisibility}" Click="OnCheckProfile"
+                                            Padding="12,6" Margin="0,0,8,0" AutomationProperties.Name="{Binding CheckLabel}" />
+                                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemoveProfile"
                                             ToolTip="{Binding RemoveHint}" AutomationProperties.Name="{Binding RemoveLabel}" />
                                 </Grid>
                             </DataTemplate>

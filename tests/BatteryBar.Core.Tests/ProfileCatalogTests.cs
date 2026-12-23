@@ -240,4 +240,57 @@ public sealed class ProfileCatalogTests : IDisposable
         _catalog.Reload();
         Assert.Equal(ProfileStatus.Unusable, ProfileCatalog.StatusOf(_catalog.Installed[0], device, readings));
     }
+
+    private static BatteryReading Reading(int percent, string source = "HID profile") =>
+        new("usb:1234:0001", "Mouse", percent, source, DateTimeOffset.UnixEpoch);
+
+    [Fact]
+    public void Detected_profile_is_marked_until_it_is_confirmed_at_another_level()
+    {
+        var file = _catalog.Install(_catalog.Check(Json("Mouse", "0x1")).Installation!, testLevel: 42);
+        var inUse = _catalog.Profiles[0];
+
+        Assert.Equal(["mouse-1234-0001.testing-42.json"], Files());
+        Assert.Equal(42, file.TestLevel);
+        Assert.True(_catalog.IsBeingTested(Reading(42)));
+        Assert.False(_catalog.IsBeingTested(Reading(42, "HID")));
+        Assert.False(file.CanBeConfirmedBy(null));
+        Assert.False(file.CanBeConfirmedBy(Reading(42)));
+        Assert.Throws<ArgumentException>(() => _catalog.Confirm(file, Reading(42)));
+
+        var confirmed = _catalog.Confirm(file, Reading(41));
+
+        Assert.Equal(["mouse-1234-0001.json"], Files());
+        Assert.Null(confirmed.TestLevel);
+        Assert.False(_catalog.IsBeingTested(Reading(41)));
+        Assert.Same(confirmed, Assert.Single(_catalog.Installed));
+        // Another instance would make the provider start over.
+        Assert.Same(inUse, _catalog.Profiles[0]);
+        Assert.Contains("0x1234", _catalog.TextOf(confirmed));
+    }
+
+    [Fact]
+    public void Profile_being_tested_stays_so_after_a_restart_and_can_be_discarded()
+    {
+        _catalog.Install(_catalog.Check(Json("Mouse", "0x1")).Installation!, testLevel: 100);
+        var restarted = new ProfileCatalog(_directory, [BuiltIn]);
+        restarted.Reload();
+
+        var file = Assert.Single(restarted.Installed);
+        Assert.Equal(100, file.TestLevel);
+
+        restarted.Remove(file);
+
+        Assert.Empty(Files());
+        Assert.Same(BuiltIn, Assert.Single(restarted.Profiles));
+    }
+
+    [Fact]
+    public void Profile_somebody_made_cannot_be_confirmed()
+    {
+        var file = Install(Json("Mouse", "0x1"));
+
+        Assert.Null(file.TestLevel);
+        Assert.Throws<ArgumentException>(() => _catalog.Confirm(file, Reading(41)));
+    }
 }

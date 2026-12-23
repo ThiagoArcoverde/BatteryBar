@@ -51,11 +51,76 @@
                 <ProgressBar IsIndeterminate="True" Foreground="{StaticResource BrandBrush}" Margin="0,16,0,0" />
             </StackPanel>
 
+            <!-- Level in the vendor software -->
+            <StackPanel x:Name="LevelPage">
+                <TextBlock x:Name="LevelHint" Style="{StaticResource Secondary}" />
+                <Label x:Name="LevelLabel" Target="{Binding ElementName=LevelBox}" Padding="0" Margin="0,14,0,4" />
+                <TextBox x:Name="LevelBox" MaxLength="4" Width="90" HorizontalAlignment="Left" />
+                <TextBlock x:Name="LevelError" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <WrapPanel Margin="0,16,0,0">
+                    <Button x:Name="DetectButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button x:Name="DontKnowLevelButton" Padding="12,6" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Listening -->
+            <StackPanel x:Name="ListenPage">
+                <TextBlock x:Name="ListenHint" TextWrapping="Wrap" />
+                <ProgressBar x:Name="ListenBar" Foreground="{StaticResource BrandBrush}" Margin="0,16,0,0" />
+                <TextBlock x:Name="ListenStatus" Style="{StaticResource Secondary}" Margin="0,8,0,0" />
+                <Button x:Name="StopListeningButton" Padding="12,6" Margin="0,16,0,0" HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <!-- One candidate -->
+            <StackPanel x:Name="FoundPage">
+                <TextBlock x:Name="FoundLevel" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource BrandBrush}" />
+                <TextBlock x:Name="FoundText" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,18,0,0">
+                    <Button x:Name="FoundYesButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button x:Name="FoundNoButton" Padding="12,6" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Several candidates -->
+            <StackPanel x:Name="SeveralPage">
+                <TextBlock x:Name="SeveralText" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,18,0,0">
+                    <Button x:Name="SeveralCloseButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button x:Name="SeveralAskButton" Padding="12,6" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- A profile being tested -->
+            <StackPanel x:Name="TrialPage">
+                <TextBlock x:Name="TrialLevel" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource BrandBrush}" />
+                <TextBlock x:Name="TrialText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="TrialError" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <WrapPanel Margin="0,18,0,0">
+                    <Button x:Name="TrialYesButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button x:Name="TrialNoButton" Padding="12,6" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Confirmed -->
+            <StackPanel x:Name="ConfirmedPage">
+                <TextBlock x:Name="ConfirmedText" TextWrapping="Wrap" />
+                <WrapPanel Margin="0,18,0,0">
+                    <Button x:Name="ConfirmedCloseButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button x:Name="ShareButton" Padding="12,6" />
+                </WrapPanel>
+            </StackPanel>
+
             <!-- Ask for support -->
             <StackPanel x:Name="AskPage">
                 <TextBlock x:Name="AskHint" Style="{StaticResource Secondary}" />
                 <Label x:Name="ModelLabel" Target="{Binding ElementName=ModelBox}" Padding="0" Margin="0,14,0,4" />
                 <TextBox x:Name="ModelBox" MaxLength="80" />
+                <StackPanel x:Name="IncludeReportsPanel" Margin="0,12,0,0">
+                    <CheckBox x:Name="IncludeReportsBox" />
+                    <TextBlock x:Name="IncludeReportsHint" Style="{StaticResource Secondary}" />
+                </StackPanel>
                 <Label x:Name="PreviewLabel" Target="{Binding ElementName=PreviewBox}" Padding="0" Margin="0,14,0,4" />
                 <TextBox x:Name="PreviewBox" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Height="170"
                          TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
@@ -113,6 +178,7 @@
             <StackPanel x:Name="ResultPage">
                 <TextBlock x:Name="ResultLevel" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource BrandBrush}" />
                 <TextBlock x:Name="ResultText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="ResultTrial" Style="{StaticResource Secondary}" Margin="0,12,0,0" />
                 <ProgressBar x:Name="ResultWaiting" IsIndeterminate="True" Foreground="{StaticResource BrandBrush}" Margin="0,16,0,0" />
                 <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
                     <Button x:Name="CloseButton" Style="{DynamicResource AccentButtonStyle}" Padding="12,6" Margin="0,0,8,0" />

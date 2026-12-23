@@ -30,6 +30,12 @@
     <SolidColorBrush x:Key="AccentButtonForeground" Color="White" />
     <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="White" />
     <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#1F7F50" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#1B7147" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#17623E" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#1F7F50" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#1B7147" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#17623E" />
 
     <!-- Grouped card, like a section in Windows 11 Settings. -->
     <Style x:Key="Card" TargetType="Border">

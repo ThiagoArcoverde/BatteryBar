@@ -53,6 +53,22 @@ A file holds one profile or an array of them. Comments and trailing commas are a
 }
 ```
 
+## Detection
+
+*Settings → Missing a device? → Add device* can create a profile for a device that **pushes** its level. The user types the level the vendor software shows, and BatteryBar listens to the device for three minutes. It never sends anything, and it skips the collections with pointer movement and keystrokes.
+
+Then it looks for a byte with that level, on the 0-100 scale first and then on 0-255, 0-10 and 0-4:
+
+- The same report has to arrive at least twice, and every report with the same bytes before the level has to agree. The level may only drop by one point, at the end, or be 0 (unknown).
+- Bytes before the level that change, such as a counter, become `??` in `match`, two at most.
+- **One match:** the user compares it with the vendor software and adds it. **Several:** nothing is saved, and the search is repeated at another level. Only the candidates are remembered in between, and only while BatteryBar is running. **None:** support request.
+
+Limits of a detected profile: it does not know the charging state, and since `match` has every fixed byte before the level, it may give no reading while a status byte has another value, such as while charging. Add `statusOffset` and `??` by hand if you know them.
+
+### Profiles being tested
+
+A detected profile is saved as `<name>.testing-<level>.json`, where `<level>` is the one it was found at. BatteryBar uses it like any other, and marks it as being tested. *Check* in *Added by you* confirms it, only when the level is another one, or discards it. Confirming removes `.testing-<level>` from the file name. The content does not change.
+
 ## Finding the protocol
 
 1. *Settings → Missing a device? → export HID report* lists every HID collection with its VID:PID, usage page and report sizes. Vendor protocols live on usage pages `FF00`–`FFFF`.
@@ -60,6 +76,7 @@ A file holds one profile or an array of them. Comments and trailing commas are a
    - [USBPcap](https://desowin.org/usbpcap/) + [Wireshark](https://www.wireshark.org/) on Windows, filter `usbhid` or `usb.transfer_type == 0x01`; or
    - if the vendor has a web configurator (WebHID), the browser DevTools (`navigator.hid` calls) show the exact reports.
 3. Look for a short OUT/SET_REPORT followed by an IN/GET_REPORT where one byte tracks the battery (compare at two different charge levels and while charging).
+   If the device pushes its level, [detection](#detection) does this for you.
 4. Write the profile, add it and compare with the vendor software.
 
 Only send commands you saw the vendor software send: unknown commands can change device settings or firmware state.

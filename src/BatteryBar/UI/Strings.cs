@@ -171,6 +171,83 @@ internal static class Strings
         $"{name} already shows its battery. Is it another one? Unplug that one.",
         $"{name} já mostra a bateria. É outro? Então tire o outro.");
 
+    public static string LevelTitle => T("What is the battery level now?", "Qual é o nível da bateria agora?");
+    public static string LevelHint(string name) => T(
+        $"Some devices send their level on their own. If you tell BatteryBar what the vendor's software shows for {name}, it can try to find it. BatteryBar only listens and never sends anything to the device.",
+        $"Alguns dispositivos enviam o nível sozinhos. Se você informar o que o programa do fabricante mostra para {name}, o BatteryBar pode tentar encontrá-lo. O BatteryBar só escuta e nunca envia nada ao dispositivo.");
+    public static string LevelHintAgain(string name, int level) => T(
+        $"At {level}% there was more than one possible answer for {name}. With another level, BatteryBar can tell them apart.",
+        $"Com {level}% havia mais de uma resposta possível para {name}. Com outro nível, o BatteryBar consegue saber qual é a certa.");
+    public static string LevelLabel => T("Level in the vendor's software (%)", "Nível no programa do fabricante (%)");
+    public static string LevelInvalid => T("Type a number from 1 to 100.", "Digite um número de 1 a 100.");
+    public static string LevelNotChanged(int level) => T(
+        $"The level is still {level}%. Use the device and come back when it is another one.",
+        $"O nível ainda é {level}%. Use o dispositivo e volte quando for outro.");
+    public static string StartDetection => T("Detect", "Detectar");
+    public static string DontKnowLevel => T("I don't know it", "Não sei");
+
+    public static string ListenTitle => T("Listening to the device", "Escutando o dispositivo");
+    public static string ListenHint => T(
+        "Turn the device off and on, then use it a little: this often makes it send its level. Mouse movements and keystrokes are not read.",
+        "Desligue e ligue o dispositivo e depois use um pouco: isso costuma fazer com que ele envie o nível. Movimentos do mouse e teclas não são lidos.");
+    public static string ListenProgress(TimeSpan left, int reports) => T(
+        $"{left:m\\:ss} left · {reports} messages received",
+        $"Faltam {left:m\\:ss} · {reports} mensagens recebidas");
+
+    public static string FoundTitle => T("Is this right?", "Está certo?");
+    public static string FoundText(string name) => T(
+        $"This is the level that {name} sent. Compare it with the vendor's software before you add it.",
+        $"Este é o nível que {name} enviou. Compare com o programa do fabricante antes de adicionar.");
+    public static string FoundYes => T("Yes, add", "Sim, adicionar");
+    public static string FoundNo => T("No, it is another level", "Não, o nível é outro");
+
+    public static string SeveralTitle => T("Almost there", "Quase lá");
+    public static string SeveralText(int level) => T(
+        $"More than one thing in the device's messages is at {level}. To find out which one is the battery, use the device until its level changes, then choose Add device again. Nothing was added. Keep BatteryBar running until then, or it starts over.",
+        $"Mais de um dado nas mensagens do dispositivo está em {level}. Para descobrir qual é a bateria, use o dispositivo até o nível mudar e escolha Adicionar dispositivo de novo. Nada foi adicionado. Deixe o BatteryBar aberto até lá, senão a busca recomeça.");
+
+    public static string BeingTested => T("being tested", "em teste");
+    public static string TrialNote(int level) => T(
+        $"This profile is being tested, because an equal number can be a coincidence. When the level is no longer {level}%, open Settings and choose Check next to it.",
+        $"Este perfil está em teste, porque um número igual pode ser coincidência. Quando o nível não for mais {level}%, abra as Configurações e escolha Conferir ao lado dele.");
+    public static string TrialStatus(ProfileStatus status, bool canConfirm) =>
+        canConfirm ? T("Being tested · the level changed, check it", "Em teste · o nível mudou, confira")
+        : T($"Being tested · {Status(status)}", $"Em teste · {Status(status)}");
+    public static string CheckProfile => T("Check", "Conferir");
+    public static string CheckProfileLabel(string name) => T($"Check {name}", $"Conferir {name}");
+    public static string TrialTitle => T("Does it still match?", "Ainda está certo?");
+    public static string TrialReady(string name, int level) => T(
+        $"{name} was at {level}% when it was added. Compare the level above with the vendor's software now.",
+        $"{name} estava com {level}% quando foi adicionado. Compare o nível acima com o programa do fabricante agora.");
+    public static string TrialSameLevel(int level) => T(
+        $"The level is still {level}%, the same as when the profile was added. Come back when it is another one.",
+        $"O nível ainda é {level}%, o mesmo de quando o perfil foi adicionado. Volte quando for outro.");
+    public static string TrialNoReading => T(
+        "There is no level from this profile right now. Turn the device on and use it a little. If it never comes back, discard the profile.",
+        "Este perfil não está dando nenhum nível agora. Ligue o dispositivo e use um pouco. Se o nível nunca voltar, descarte o perfil.");
+    public static string TrialYes => T("Yes, it matches", "Sim, está certo");
+    public static string TrialNo => T("No, discard", "Não, descartar");
+    public static string TrialNotSaved => T(
+        "The profile could not be changed. Is the file open in another program?",
+        "Não foi possível alterar o perfil. O arquivo está aberto em outro programa?");
+    public static string ConfirmedTitle => T("Profile confirmed", "Perfil confirmado");
+    public static string ConfirmedText(string name) => T(
+        $"{name} is not being tested any more. If you share the profile, others with the same device can use it too.",
+        $"{name} não está mais em teste. Se você compartilhar o perfil, outras pessoas com o mesmo dispositivo também poderão usá-lo.");
+    public static string ShareProfile => T("Share profile", "Compartilhar perfil");
+    public static string ShareTitle => T("Share the profile", "Compartilhar o perfil");
+    public static string ShareHint(string name) => T(
+        $"Send the profile of {name}, so that it can be included in BatteryBar.",
+        $"Envie o perfil de {name} para que ele possa ser incluído no BatteryBar.");
+
+    public static string AskHintNotDetected(string name) => T(
+        $"BatteryBar did not find the level in what {name} sent. Many devices only tell it when asked. Send this request and someone may create a profile for it. There is no guarantee: it depends on the device.",
+        $"O BatteryBar não encontrou o nível no que {name} enviou. Muitos dispositivos só informam quando alguém pergunta. Envie este pedido e alguém poderá criar um perfil. Não há garantia: depende do dispositivo.");
+    public static string IncludeReports => T("Include what the device sent while listening", "Incluir o que o dispositivo enviou durante a escuta");
+    public static string IncludeReportsHint => T(
+        "Helps to create a profile. It is raw data from the device, and may include buttons you pressed on it.",
+        "Ajuda a criar um perfil. São dados brutos do dispositivo e podem incluir botões que você apertou nele.");
+
     public static string AskTitle => T("Ask for support", "Pedir suporte");
     public static string AskHint(string name) => T(
         $"BatteryBar can't read {name} yet. Send this request and someone may create a profile for it. There is no guarantee: it depends on the device.",

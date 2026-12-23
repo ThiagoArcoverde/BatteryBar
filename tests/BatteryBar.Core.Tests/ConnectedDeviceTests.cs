@@ -220,4 +220,47 @@ public class SupportRequestTests
 
     [Fact]
     public void No_link_when_it_is_too_long() => Assert.Null(Create(Device(60)).Link);
+
+    [Fact]
+    public void Captured_reports_are_only_included_when_shared()
+    {
+        var captured = new CapturedReports();
+        captured.Add(0x000A, 0, [0x03, 0x30, 0x40, 0x01, 0x13]);
+        captured.Add(0x000A, 0, [0x03, 0x30, 0x40, 0x01, 0x13]);
+        var shared = new SharedReports(19, captured.ToArray());
+
+        Assert.DoesNotContain("03 30 40", Create(Device()).Body);
+        var body = SupportRequest.For(Device(), null, false, "0.8.0", "Windows", shared).Body;
+
+        Assert.Contains("**Level in the vendor software:** 19%\n", body);
+        Assert.Contains("000A/0000: 2 x 03 30 40 01 13\n", body);
+    }
+
+    [Fact]
+    public void Shared_reports_are_a_sample_of_every_kind()
+    {
+        var captured = new CapturedReports();
+        for (var i = 0; i < 300; i++)
+        {
+            captured.Add(0x000A, 0, [0x02, (byte)i]);
+        }
+
+        captured.Add(0x000A, 0, [0x03, 0x13]);
+        var body = SupportRequest.For(Device(), null, false, "0.8.0", "Windows", new SharedReports(19, captured.ToArray())).Body;
+
+        Assert.Equal(8, body.Split(" x 02 ").Length - 1);
+        Assert.Contains("1 x 03 13\n", body);
+    }
+
+    [Fact]
+    public void Confirmed_profile_can_be_offered()
+    {
+        var request = SupportRequest.ForProfile(
+            Device(), "Ajazz AJ199", "{ \"name\": \"a```b\" }", [42, 35], "0.8.0", "Windows");
+
+        Assert.Equal("Profile: Ajazz AJ199 (249A:5C2F)", request.Title);
+        Assert.Contains("compared at 42%, 35%\n", request.Body);
+        Assert.Equal(3, request.Body.Split("```").Length);
+        Assert.NotNull(request.Link);
+    }
 }

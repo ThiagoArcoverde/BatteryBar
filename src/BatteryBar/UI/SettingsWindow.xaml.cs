@@ -92,7 +92,7 @@ public partial class SettingsWindow : Window
         _readings = readings;
         var settings = _getSettings();
         NoDevicesText.Text = Strings.NoDevices;
-        DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, update => Save(update))).ToArray();
+        DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, _support.Catalog.IsBeingTested(r), update => Save(update))).ToArray();
         NoDevicesCard.Visibility = readings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SummaryText.Text = Strings.Summary(readings.Count, DateTime.Now);
         ShowAddedProfiles();
@@ -153,7 +153,11 @@ public partial class SettingsWindow : Window
             var connected = await _support.ConnectedAsync();
             // The list may have changed while the devices were being listed.
             installed = _support.Catalog.Installed;
-            var rows = installed.Select(f => new AddedProfileRow(f, ProfileCatalog.StatusOf(f, connected, _readings))).ToArray();
+            var rows = installed.Select(f =>
+            {
+                var state = ProfileCatalog.StatusOf(f, connected, _readings, default, out var reading);
+                return new AddedProfileRow(f, state, f.CanBeConfirmedBy(reading));
+            }).ToArray();
             if (AddedList.ItemsSource is not AddedProfileRow[] shown || !shown.SequenceEqual(rows))
             {
                 // Only when something changed: new rows take the keyboard focus away from the old ones.
@@ -163,6 +167,14 @@ public partial class SettingsWindow : Window
 
         AddedCard.Visibility = installed.Count > 0 || AddedError.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AddedList.Visibility = installed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnCheckProfile(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is AddedProfileRow row)
+        {
+            AddDevice(w => w.ShowTrial(row.File));
+        }
     }
 
     private void OnRemoveProfile(object sender, RoutedEventArgs e)
@@ -294,11 +306,16 @@ public partial class SettingsWindow : Window
         Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
 }
 
-internal sealed record AddedProfileRow(InstalledProfile File, ProfileStatus State)
+internal sealed record AddedProfileRow(InstalledProfile File, ProfileStatus State, bool CanConfirm)
 {
     public string Name => File.Name;
     public string Glyph => State == ProfileStatus.Unusable ? "\uE7BA" : TrayIconRenderer.Glyph(File.Kind);
-    public string Status => File.Content.Problem is { } problem ? Strings.Problem(problem) : Strings.Status(State);
+    public string Status => File.Content.Problem is { } problem ? Strings.Problem(problem)
+        : File.TestLevel is not null ? Strings.TrialStatus(State, CanConfirm)
+        : Strings.Status(State);
+    public Visibility CheckVisibility => File.TestLevel is not null && File.Content.Problem is null ? Visibility.Visible : Visibility.Collapsed;
+    public string CheckText => Strings.CheckProfile;
+    public string CheckLabel => Strings.CheckProfileLabel(Name);
     public string RemoveLabel => Strings.RemoveProfile(Name);
     public string RemoveHint => Strings.RemoveProfileHint;
 }
@@ -314,7 +331,7 @@ internal sealed class DeviceRow : INotifyPropertyChanged
     private readonly DeviceKind _detected;
     private DeviceSettings _settings;
 
-    public DeviceRow(BatteryReading reading, AppSettings settings, Action<Func<AppSettings, AppSettings>> save)
+    public DeviceRow(BatteryReading reading, AppSettings settings, bool beingTested, Action<Func<AppSettings, AppSettings>> save)
     {
         _id = reading.DeviceId;
         _save = save;
@@ -322,7 +339,7 @@ internal sealed class DeviceRow : INotifyPropertyChanged
 
         Name = reading.Name;
         Percent = reading.Percent;
-        Detail = $"{reading.Source} · {Strings.Updated} {reading.ReadAt:HH:mm}" +
+        Detail = $"{reading.Source}{(beingTested ? $" ({Strings.BeingTested})" : "")} · {Strings.Updated} {reading.ReadAt:HH:mm}" +
                  (reading.IsCharging == true ? $" · {Strings.Charging}" : "");
         LevelBrush = reading.IsCharging == true ? HighBrush : BatteryLevels.Classify(Percent, settings.ThresholdFor(_id)) switch
         {
