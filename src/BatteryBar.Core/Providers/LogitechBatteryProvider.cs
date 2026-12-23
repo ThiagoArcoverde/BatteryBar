@@ -1,23 +1,22 @@
 using System.Text;
 using System.Threading.Channels;
-using BatteryBar.Core;
 using BatteryBar.Core.Hid;
-using BatteryBar.Native;
 
-namespace BatteryBar.Providers;
+namespace BatteryBar.Core.Providers;
 
 /// <summary>
 /// Logitech devices over HID++ 2.0: receivers (Unifying, Lightspeed, Bolt) with up to six paired devices,
 /// and devices plugged in directly. Only read requests are sent (feature lookup, name, battery).
 /// </summary>
-internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>> collections) : IBatteryProvider
+public sealed class LogitechBatteryProvider(IHidPort hid, TimeProvider? time = null) : IBatteryProvider
 {
     private const int LogitechVendor = 0x046D;
     private const int VendorPage = 0xFF00;
-    private const int RequestTimeoutMs = 600;
     private const string Source = "Logitech HID++";
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromMilliseconds(600);
     private static readonly TimeSpan RetryAbsentAfter = TimeSpan.FromMinutes(2);
 
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Dictionary<string, Slot> _slots = new();
     private readonly Dictionary<string, DateTimeOffset> _absentUntil = new();
     private readonly LastKnownLevels _levels = new();
@@ -27,9 +26,9 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
     public async Task<IReadOnlyList<BatteryReading>> ReadAsync(CancellationToken cancellationToken)
     {
         var readings = new List<BatteryReading>();
-        var devices = collections()
+        var devices = hid.Enumerate()
             .Where(c => c.VendorId == LogitechVendor && c.UsagePage == VendorPage)
-            .GroupBy(c => (c.ProductId, Interface: InterfaceKey(c.Path)));
+            .GroupBy(c => (c.ProductId, c.InterfaceKey));
 
         foreach (var device in devices)
         {
@@ -39,7 +38,7 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
                 continue;
             }
 
-            await using var channel = HidppChannel.Open(longCollection, device.FirstOrDefault(c => c.Usage == 1));
+            await using var channel = HidppChannel.Open(hid, _time, longCollection, device.FirstOrDefault(c => c.Usage == 1));
             if (channel is null)
             {
                 continue;
@@ -51,7 +50,7 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var key = $"{longCollection.Path}|{index}";
-                if (_absentUntil.TryGetValue(key, out var until) && until > DateTimeOffset.Now)
+                if (_absentUntil.TryGetValue(key, out var until) && until > _time.GetLocalNow())
                 {
                     continue;
                 }
@@ -59,7 +58,7 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
                 var reading = await ReadSlotAsync(channel, longCollection, index, key, cancellationToken);
                 if (reading is null)
                 {
-                    _absentUntil[key] = DateTimeOffset.Now + RetryAbsentAfter;
+                    _absentUntil[key] = _time.GetLocalNow() + RetryAbsentAfter;
                     continue;
                 }
 
@@ -102,7 +101,7 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
                 ? DeviceIds.Usb(collection.VendorId, collection.ProductId)
                 : $"{DeviceIds.Usb(collection.VendorId, collection.ProductId)}:{index}";
             return Hidpp.DecodeBattery(slot.Feature, reply) is { } state
-                ? _levels.ToReading(id, slot.Name, state, Source, DateTimeOffset.Now, slot.Kind)
+                ? _levels.ToReading(id, slot.Name, state, Source, _time.GetLocalNow(), slot.Kind)
                 : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -170,60 +169,40 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
         return (trimmed.Length > 0 ? $"Logitech {trimmed}".Replace("Logitech Logitech", "Logitech") : null, kind);
     }
 
-    // Collections of one USB interface share the instance path up to the "&col" part.
-    private static string InterfaceKey(string path)
-    {
-        var col = path.IndexOf("&col", StringComparison.OrdinalIgnoreCase);
-        return col < 0 ? path : path[..col];
-    }
-
     /// <summary>
     /// Writes requests on the long-report collection and listens on both: HID++ 1.0 errors from a receiver
     /// (e.g. "no device at this index") arrive as short reports on the other collection.
     /// </summary>
     private sealed class HidppChannel : IAsyncDisposable
     {
-        private readonly FileStream _long;
-        private readonly FileStream? _short;
+        private readonly TimeProvider _time;
+        private readonly IHidChannel _long;
+        private readonly IHidChannel? _short;
         private readonly Channel<byte[]> _inbox = Channel.CreateUnbounded<byte[]>();
         private readonly CancellationTokenSource _stop = new();
         private readonly Task[] _readers;
 
-        private HidppChannel(FileStream longStream, int longLength, FileStream? shortStream, int shortLength)
+        private HidppChannel(TimeProvider time, IHidChannel longChannel, int longLength, IHidChannel? shortChannel, int shortLength)
         {
-            _long = longStream;
-            _short = shortStream;
-            _readers = shortStream is null
-                ? [ReadLoopAsync(longStream, longLength)]
-                : [ReadLoopAsync(longStream, longLength), ReadLoopAsync(shortStream, shortLength)];
+            _time = time;
+            _long = longChannel;
+            _short = shortChannel;
+            _readers = shortChannel is null
+                ? [ReadLoopAsync(longChannel, longLength)]
+                : [ReadLoopAsync(longChannel, longLength), ReadLoopAsync(shortChannel, shortLength)];
         }
 
-        public static HidppChannel? Open(HidCollection longCollection, HidCollection? shortCollection)
+        public static HidppChannel? Open(IHidPort hid, TimeProvider time, HidCollection longCollection, HidCollection? shortCollection)
         {
-            var longHandle = HidDevices.OpenForIo(longCollection.Path, overlapped: true);
-            if (longHandle.IsInvalid)
+            var longChannel = hid.Open(longCollection, HidAccess.Exchange);
+            if (longChannel is null)
             {
-                longHandle.Dispose();
                 return null;
             }
 
-            FileStream? shortStream = null;
-            if (shortCollection is not null)
-            {
-                var shortHandle = HidDevices.OpenForIo(shortCollection.Path, overlapped: true);
-                if (shortHandle.IsInvalid)
-                {
-                    shortHandle.Dispose();
-                }
-                else
-                {
-                    shortStream = new FileStream(shortHandle, FileAccess.ReadWrite, 0, isAsync: true);
-                }
-            }
-
+            var shortChannel = shortCollection is null ? null : hid.Open(shortCollection, HidAccess.Exchange);
             return new HidppChannel(
-                new FileStream(longHandle, FileAccess.ReadWrite, 0, isAsync: true), longCollection.InputReportLength,
-                shortStream, shortCollection?.InputReportLength ?? 0);
+                time, longChannel, longCollection.InputReportLength, shortChannel, shortCollection?.InputReportLength ?? 0);
         }
 
         /// <returns>The reply's parameters, or null on error or timeout.</returns>
@@ -233,8 +212,8 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
             {
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(RequestTimeoutMs);
+            using var timer = new CancellationTokenSource(RequestTimeout, _time);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, timer.Token);
             try
             {
                 await _long.WriteAsync(Hidpp.Request(device, featureIndex, function, parameters), timeout.Token);
@@ -260,24 +239,20 @@ internal sealed class LogitechBatteryProvider(Func<IReadOnlyList<HidCollection>>
         public async ValueTask DisposeAsync()
         {
             _stop.Cancel();
-            await _long.DisposeAsync();
-            if (_short is not null)
-            {
-                await _short.DisposeAsync();
-            }
-
+            _long.Dispose();
+            _short?.Dispose();
             await Task.WhenAll(_readers);
             _stop.Dispose();
         }
 
-        private async Task ReadLoopAsync(FileStream stream, int length)
+        private async Task ReadLoopAsync(IHidChannel channel, int length)
         {
             var buffer = new byte[Math.Max(length, Hidpp.LongReportLength)];
             try
             {
                 while (!_stop.IsCancellationRequested)
                 {
-                    var read = await stream.ReadAsync(buffer.AsMemory(0, length), _stop.Token);
+                    var read = await channel.ReadAsync(buffer.AsMemory(0, length), _stop.Token);
                     _inbox.Writer.TryWrite(buffer[..read]);
                 }
             }

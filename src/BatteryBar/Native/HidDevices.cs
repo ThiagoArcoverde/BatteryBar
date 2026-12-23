@@ -1,20 +1,9 @@
 using System.Runtime.InteropServices;
+using BatteryBar.Core.Hid;
 using Microsoft.Win32.SafeHandles;
 using static BatteryBar.Native.NativeMethods;
 
 namespace BatteryBar.Native;
-
-/// <summary>One HID top-level collection. A physical dongle usually exposes several.</summary>
-internal sealed record HidCollection(
-    string Path,
-    int VendorId,
-    int ProductId,
-    string Product,
-    int UsagePage,
-    int Usage,
-    int InputReportLength,
-    int OutputReportLength,
-    int FeatureReportLength);
 
 internal static class HidDevices
 {
@@ -54,6 +43,17 @@ internal static class HidDevices
     public static SafeFileHandle OpenForIo(string path, bool overlapped) =>
         CreateFileW(path, GenericRead | GenericWrite, FileShareReadWrite, IntPtr.Zero, OpenExisting,
             overlapped ? FileFlagOverlapped : 0, IntPtr.Zero);
+
+    /// <summary>Read-only: collections of devices that push reports often have no output report and refuse write access.</summary>
+    public static SafeFileHandle OpenForListening(string path) =>
+        CreateFileW(path, GenericRead, FileShareReadWrite, IntPtr.Zero, OpenExisting, FileFlagOverlapped, IntPtr.Zero);
+
+    // Collections of one USB interface share the instance path up to the "&col" part.
+    private static string InterfaceKey(string path)
+    {
+        var col = path.IndexOf("&col", StringComparison.OrdinalIgnoreCase);
+        return col < 0 ? path : path[..col];
+    }
 
     private static string? GetPath(IntPtr set, ref SpDeviceInterfaceData data)
     {
@@ -104,8 +104,8 @@ internal static class HidDevices
                 ? new string(name).TrimEnd('\0').Trim()
                 : "";
 
-            return new HidCollection(path, attributes.VendorId, attributes.ProductId, product, caps.UsagePage, caps.Usage,
-                caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
+            return new HidCollection(path, InterfaceKey(path), attributes.VendorId, attributes.ProductId, product,
+                caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
         }
         finally
         {

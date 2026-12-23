@@ -133,8 +133,8 @@ BatteryBar only **writes** to a device when it knows the protocol: a matching pr
 
 ```
 src/
-  BatteryBar.Core/   domain: readings, settings, alerts, device types, protocol encoding/decoding (no Windows APIs)
-  BatteryBar/        WPF app: tray icons, settings window, providers, Win32 HID/SetupAPI interop
+  BatteryBar.Core/   domain: readings, settings, alerts, device types, HID protocols and their providers (no Windows APIs)
+  BatteryBar/        WPF app: tray icons, settings window, Windows-only providers, Win32 HID/SetupAPI interop
 tests/
   BatteryBar.Core.Tests/   xUnit tests, including decoding of reports captured from real devices
 profiles/            built-in device profiles (embedded in the executable)

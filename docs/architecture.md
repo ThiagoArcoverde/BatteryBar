@@ -1,11 +1,19 @@
 # Architecture
 
 ```
-src/BatteryBar.Core   domain and ports, no Windows dependency (net10.0)
+src/BatteryBar.Core   domain, ports and the portable providers, no Windows dependency (net10.0)
 src/BatteryBar        WPF + tray app: Windows adapters and UI (net10.0-windows)
-tests/                 xUnit tests for Core
+tests/                 xUnit tests for Core, with a fake HID adapter for the providers
 profiles/              built-in HID profiles, embedded in the executable
 ```
+
+CI builds and tests Core on Windows, Linux and macOS, and the whole solution on Windows.
+
+## Platform decisions
+
+- **UI:** WPF stays on Windows, where it needs no dependency and keeps the download at about 0.3 MB. Other platforms get their own app project on top of Core. Its toolkit is chosen with the Linux version ([#10](https://github.com/ThiagoArcoverde/BatteryBar/issues/10)); [Avalonia](https://avaloniaui.net/) is the main candidate.
+- **HID library:** none. Each platform implements the HID port with its own API: Win32 today, `hidraw` and IOKit later.
+- **Tray, notifications, autostart and theme** have no port yet. With a single implementation its shape would be a guess, so those ports come with the second platform.
 
 ## Core
 
@@ -18,7 +26,19 @@ profiles/              built-in HID profiles, embedded in the executable
 - `UpdateChecker`: the once-a-day update check, with `IReleaseSource` and `IUpdateStateStore` as ports.
 - `ExecutableSwap`: replaces the running executable with a new version, or puts it back. See [updates.md](updates.md).
 - `HidBatteryProfile`: declarative vendor protocol (request bytes, response match, battery byte) and its decoding.
+- `IHidPort`: port to the HID devices of the platform (see below).
+- `ProfileHidBatteryProvider`, `LogitechBatteryProvider`, `RazerBatteryProvider`: the providers that need nothing but the HID port.
 - `HeadsetControlOutput`: parser for `headsetcontrol -b -o json`.
+
+## HID port
+
+`IHidPort` lists the HID collections (`HidCollection`) and opens one as an `IHidChannel`, which reads and writes reports asynchronously and gets and sets feature reports.
+
+- `HidCollection.Path` is opaque outside the adapter. `InterfaceKey` is equal for the collections of one interface; the Logitech provider uses it to pair the long and short report collections.
+- `HidAccess` says what the collection is opened for: `Listen` (input reports only, never asks for write access), `Exchange` (reads stay pending while reports are written) or `Control` (output and feature reports, no input).
+- `Open` returns null when the collection cannot be opened, feature calls return false when the device refuses them, and reads and writes throw `IOException` when the device is gone.
+
+Core decides which collections are opened and written to: only those with a matching profile, or that speak the Logitech or Razer protocol. `WriteSafetyTests` covers it.
 
 ## Device ids
 
@@ -29,9 +49,9 @@ Providers that see the same physical device must produce the same id so it is me
 
 ## Windows adapters
 
-| Provider | API |
+| Adapter | API |
 |---|---|
-| `ProfileHidBatteryProvider` | SetupAPI + `hid.dll`, async `FileStream` over an overlapped HID handle |
+| `WindowsHid` (HID port) | SetupAPI + `hid.dll`, async `FileStream` over an overlapped HID handle (`Listen`, `Exchange`) or a synchronous handle (`Control`) |
 | `HeadsetControlProvider` | external process, only if `headsetcontrol.exe` is found |
 | `StandardHidBatteryProvider` | `HidP_GetValueCaps` / `HidP_GetUsageValue` for usage page 0x06, usage 0x20 |
 | `BluetoothBatteryProvider` | SetupAPI device property `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` (DEVPKEY_Bluetooth_Battery) |

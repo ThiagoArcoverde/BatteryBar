@@ -1,22 +1,21 @@
 using System.Collections.Concurrent;
-using BatteryBar.Core;
 using BatteryBar.Core.Hid;
-using BatteryBar.Native;
-using static BatteryBar.Native.NativeMethods;
 
-namespace BatteryBar.Providers;
+namespace BatteryBar.Core.Providers;
 
 /// <summary>
 /// Reads vendor-specific dongles described by a <see cref="HidBatteryProfile"/>: asks and waits for the
 /// answer when the profile has a request, or listens continuously when the device pushes its battery.
 /// Only devices with a matching profile are ever written to.
 /// </summary>
-internal sealed class ProfileHidBatteryProvider(
+public sealed class ProfileHidBatteryProvider(
     Func<IReadOnlyList<HidBatteryProfile>> profiles,
-    Func<IReadOnlyList<HidCollection>> collections) : IBatteryProvider, IDisposable
+    IHidPort hid,
+    TimeProvider? time = null) : IBatteryProvider, IDisposable
 {
     private const string Source = "HID profile";
 
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly CancellationTokenSource _disposed = new();
     private readonly LastKnownLevels _levels = new();
     private readonly ConcurrentDictionary<string, Task> _listeners = new(StringComparer.OrdinalIgnoreCase);
@@ -34,7 +33,7 @@ internal sealed class ProfileHidBatteryProvider(
         }
 
         var readings = new Dictionary<string, BatteryReading>();
-        foreach (var collection in collections())
+        foreach (var collection in hid.Enumerate())
         {
             var id = DeviceIds.Usb(collection.VendorId, collection.ProductId);
             var profile = available.FirstOrDefault(p =>
@@ -59,7 +58,7 @@ internal sealed class ProfileHidBatteryProvider(
             try
             {
                 if (await QueryAsync(collection, profile, cancellationToken) is { } state
-                    && _levels.ToReading(id, name, state, Source, DateTimeOffset.Now, profile.Kind) is { } reading)
+                    && _levels.ToReading(id, name, state, Source, _time.GetLocalNow(), profile.Kind) is { } reading)
                 {
                     readings[id] = reading;
                 }
@@ -70,7 +69,7 @@ internal sealed class ProfileHidBatteryProvider(
             }
         }
 
-        var now = DateTimeOffset.Now;
+        var now = _time.GetLocalNow();
         foreach (var (id, (reading, maxAge)) in _pushed)
         {
             if (now - reading.ReadAt <= TimeSpan.FromSeconds(maxAge))
@@ -84,26 +83,22 @@ internal sealed class ProfileHidBatteryProvider(
 
     public void Dispose() => _disposed.Cancel();
 
-    private static async Task<HidBatteryState?> QueryAsync(
+    private async Task<HidBatteryState?> QueryAsync(
         HidCollection collection, HidBatteryProfile profile, CancellationToken cancellationToken)
     {
         var useInput = profile.Response.Type == HidReportKind.Input;
-        using var handle = HidDevices.OpenForIo(collection.Path, overlapped: useInput);
-        if (handle.IsInvalid)
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var channel = hid.Open(collection, useInput ? HidAccess.Exchange : HidAccess.Control);
+        if (channel is null)
         {
             return null;
         }
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(profile.TimeoutMs);
-
-        await using var stream = useInput || profile.Request?.Type == HidReportKind.Output
-            ? new FileStream(handle, FileAccess.ReadWrite, 0, isAsync: useInput)
-            : null;
 
         // Start reading before sending so a fast answer is not missed.
         var buffer = new byte[collection.InputReportLength];
-        var answer = useInput ? WaitForAnswerAsync(stream!, buffer, profile, timeout.Token) : null;
+        var answer = useInput ? WaitForAnswerAsync(channel, buffer, profile, timeout.Token) : null;
 
         var request = profile.Request!;
         var report = profile.BuildRequest(request.Type == HidReportKind.Feature
@@ -112,14 +107,14 @@ internal sealed class ProfileHidBatteryProvider(
 
         if (request.Type == HidReportKind.Feature)
         {
-            if (!HidD_SetFeature(handle, report, report.Length))
+            if (!channel.SetFeature(report))
             {
                 return null;
             }
         }
         else
         {
-            await stream!.WriteAsync(report, timeout.Token);
+            await channel.WriteAsync(report, timeout.Token);
         }
 
         if (answer is not null)
@@ -129,18 +124,18 @@ internal sealed class ProfileHidBatteryProvider(
 
         var feature = new byte[collection.FeatureReportLength];
         feature[0] = HexPattern.FirstByteOrZero(profile.Response.Match);
-        return HidD_GetFeature(handle, feature, feature.Length) && profile.TryDecode(feature, out var state) ? state : null;
+        return channel.GetFeature(feature) && profile.TryDecode(feature, out var state) ? state : null;
     }
 
     private static async Task<HidBatteryState?> WaitForAnswerAsync(
-        FileStream stream, byte[] buffer, HidBatteryProfile profile, CancellationToken timeout)
+        IHidChannel channel, byte[] buffer, HidBatteryProfile profile, CancellationToken timeout)
     {
         try
         {
             // The collection also carries unrelated reports (acks, other apps' traffic); skip until one matches.
             while (true)
             {
-                var read = await stream.ReadAsync(buffer, timeout);
+                var read = await channel.ReadAsync(buffer, timeout);
                 if (profile.TryDecode(buffer.AsSpan(0, read), out var state))
                 {
                     return state;
@@ -168,20 +163,18 @@ internal sealed class ProfileHidBatteryProvider(
         try
         {
             // Read-only: pushed-report collections often have no output report and refuse write access.
-            using var handle = NativeMethods.CreateFileW(collection.Path, GenericRead, FileShareReadWrite,
-                IntPtr.Zero, OpenExisting, FileFlagOverlapped, IntPtr.Zero);
-            if (handle.IsInvalid)
+            using var channel = hid.Open(collection, HidAccess.Listen);
+            if (channel is null)
             {
                 return;
             }
 
-            await using var stream = new FileStream(handle, FileAccess.Read, 0, isAsync: true);
             var buffer = new byte[collection.InputReportLength];
             while (!stop.IsCancellationRequested)
             {
-                var read = await stream.ReadAsync(buffer, stop);
+                var read = await channel.ReadAsync(buffer, stop);
                 if (profile.TryDecode(buffer.AsSpan(0, read), out var state)
-                    && _levels.ToReading(id, name, state, Source, DateTimeOffset.Now, profile.Kind) is { } reading)
+                    && _levels.ToReading(id, name, state, Source, _time.GetLocalNow(), profile.Kind) is { } reading)
                 {
                     var changed = !_pushed.TryGetValue(id, out var previous)
                         || previous.Reading.Percent != reading.Percent

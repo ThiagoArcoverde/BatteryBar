@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using BatteryBar.Core;
+using BatteryBar.Core.Providers;
 using BatteryBar.Core.Updates;
 using BatteryBar.Infrastructure;
 using BatteryBar.Native;
@@ -53,13 +54,14 @@ public partial class App : Application
         ApplyTheme(_settings.Theme);
 
         var profiles = new Lazy<IReadOnlyList<Core.Hid.HidBatteryProfile>>(() => ProfileLoader.Load(AppPaths.ProfilesDirectory));
-        _profileProvider = new ProfileHidBatteryProvider(() => profiles.Value, HidDevices.Enumerate);
+        var hid = new WindowsHid();
+        _profileProvider = new ProfileHidBatteryProvider(() => profiles.Value, hid);
         _profileProvider.PushedReadingChanged += (_, _) => Dispatcher.BeginInvoke(async () => await RefreshAsync());
         _monitor = new BatteryMonitor([
             // Most specific first: a vendor profile knows more (charging state) than the generic sources.
             _profileProvider,
-            new LogitechBatteryProvider(HidDevices.Enumerate),
-            new RazerBatteryProvider(HidDevices.Enumerate),
+            new LogitechBatteryProvider(hid),
+            new RazerBatteryProvider(hid),
             new HeadsetControlProvider(),
             new StandardHidBatteryProvider(HidDevices.Enumerate),
             new BluetoothBatteryProvider(),

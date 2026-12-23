@@ -1,4 +1,5 @@
 using BatteryBar.Core;
+using BatteryBar.Core.Hid;
 using BatteryBar.Native;
 using static BatteryBar.Native.NativeMethods;
 
