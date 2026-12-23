@@ -37,7 +37,7 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 | Brand / connection | Devices | Status |
 |---|---|---|
 | **Bluetooth** (any brand) | Any Bluetooth device whose battery Windows shows in *Settings → Bluetooth & devices*, while it is connected | Supported |
-| **Logitech** | Unifying, Lightspeed and Bolt receivers (up to 6 devices each), and Logitech devices plugged in directly (HID++ 2.0) | Experimental: not yet tested on hardware |
+| **Logitech** | Unifying, Lightspeed and Bolt receivers (up to 6 devices each), and Logitech devices plugged in directly. Support depends on the device speaking HID++ 2.0, so not every Lightspeed device works. **Not supported:** G435 headset over its LIGHTSPEED dongle ([why, and Bluetooth](docs/vendor-protocols.md#g435-not-supported-over-the-lightspeed-dongle)) | Experimental: not yet tested on hardware |
 | **Razer** | Wireless mice and other Razer devices that answer the Razer battery command, through the dongle or the cable | Experimental: not yet tested on hardware |
 | **MCHOSE** | Headsets on the "BLK" dongles: V9 PRO (verified); V9, S9 PRO, G9 PRO, X9, G9 (same protocol, untested) | Supported (built-in profile) |
 | **DELUX** | Mice on the "2.4G 8K HS Receiver" | Supported (built-in profile) |

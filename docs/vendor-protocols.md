@@ -17,6 +17,30 @@ Reference: [Solaar](https://github.com/pwr-Solaar/Solaar) (`lib/logitech_receive
 - Status values: 0 discharging, 1 recharging, 2 almost full, 3 full, 4 slow recharge, 5-7 errors (no reading).
 - Name and type: feature `0x0005` DEVICE_NAME. Function 0 returns the name length, function 1 returns the name in chunks, and function 2 returns the device type (0 keyboard, 3 mouse, 8 headset, ...).
 
+### G435: not supported over the LIGHTSPEED dongle
+
+BatteryBar cannot read the G435 headset through its LIGHTSPEED dongle, and there is no manual read either.
+
+**Cause.** The dongle does not speak HID++. The original one (`046D:0ACB`) has no HID++ reports, only proprietary vendor collections (usage pages `FFC0` and `FFC3`). `LogitechBatteryProvider` only opens `FF00` collections, so BatteryBar sends nothing to it. Logitech [documents the headset's LED](https://support.logi.com/hc/en-001/articles/4409384013591-Check-the-battery-level-of-your-G435) as the way to check the battery.
+
+**Decision.** Not supported. The known way to read the battery from `046D:0ACB` ([protocol notes](https://github.com/deddroid/logitech-g435-battery/blob/HEAD/docs/PROTOCOL.md), based on [this research](https://dev.to/endes/usb-hid-down-the-rabbit-hole-logitech-g435-dongle-33if)):
+
+- puts the dongle in **bootloader mode**, which stops audio and microphone (about 0.6 s per read at best), and no way without it is known;
+- can **hang the dongle** until it is replugged if the commands are sent in the wrong order;
+- returns the battery **voltage**, so any percentage is an estimate.
+
+This does not fit the rule of only sending safe read commands, and nobody can test it on this project.
+
+**HeadsetControl** does not support the G435 as of version 4.4.0 ([#336](https://github.com/Sapd/HeadsetControl/issues/336) was closed without an implementation; [#402](https://github.com/Sapd/HeadsetControl/issues/402) and [#639](https://github.com/Sapd/HeadsetControl/issues/639) are open requests), so having it installed does not help.
+
+**Bluetooth** (expected, not tested with BatteryBar). BatteryBar shows the level only if Windows does. One third-party developer [reports](https://github.com/GotardoN1/G435-Companion/blob/HEAD/docs/BATTERY-RESEARCH.md) that Windows showed the G435's battery in *Settings → Bluetooth & devices* over Bluetooth, read from the same device property BatteryBar uses. Other adapters and drivers may behave differently.
+
+**What would change it:**
+
+- A read of `046D:0ACB` that keeps the audio running.
+- A newer dongle revision, `046D:0ADF`, is [reported](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/pull/148) to be readable without interrupting audio, using another proprietary protocol ([source](https://github.com/portyporty/g435-battery-percentage)). BatteryBar does not implement it. Doing so needs an owner to test it and a decision on the commands it sends, which include setting the dongle's "remote mode" and so are not read-only.
+- HeadsetControl adding the G435. BatteryBar would then show it with no code change, so check first whether that read interrupts audio, since BatteryBar polls repeatedly.
+
 ## Razer
 
 Reference: [OpenRazer](https://github.com/openrazer/openrazer) (`driver/razercommon.*`, `razerchromacommon.c`, `razermouse_driver.*`).
