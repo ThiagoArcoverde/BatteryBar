@@ -105,19 +105,6 @@ public class PercentLayoutTests
 
         Assert.True(layout.ShowGlyph);
         Assert.Equal(small.Digits, layout.Digits);
-        Assert.Equal(small.Cleared, layout.Cleared);
-    }
-
-    [Theory]
-    [InlineData(20, PercentageSize.Small)]
-    [InlineData(24, PercentageSize.Small)]
-    [InlineData(16, PercentageSize.Large)]
-    public void No_glyph_is_left_between_the_digits(int iconSize, PercentageSize option)
-    {
-        var layout = PercentLayout.Create(iconSize, 17, option);
-
-        var box = Assert.Single(layout.Cleared);
-        Assert.All(layout.Digits, p => Assert.True(box.Contains(p)));
     }
 
     [Fact]

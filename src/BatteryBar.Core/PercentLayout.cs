@@ -5,10 +5,8 @@ namespace BatteryBar.Core;
 
 /// <summary>Where the percentage goes in a square tray icon, in whole pixels.</summary>
 /// <param name="Digits">Pixels to paint with the level color.</param>
-/// <param name="Cleared">Areas to erase from the device glyph before painting.</param>
 public sealed record PercentLayout(
     IReadOnlyList<Point> Digits,
-    IReadOnlyList<Rectangle> Cleared,
     bool ShowGlyph)
 {
     /// <summary>
@@ -56,23 +54,7 @@ public sealed record PercentLayout(
             left += digit.GetLength(0) + spacing;
         }
 
-        var icon = new Rectangle(0, 0, iconSize, iconSize);
-        Rectangle Around(Rectangle area)
-        {
-            area.Inflate(spacing, spacing);
-            return Rectangle.Intersect(area, icon);
-        }
-
-        IReadOnlyList<Rectangle> cleared = percentageSize switch
-        {
-            PercentageSize.NumberOnly => [],
-            // The placeholder and Small at whole multiples of 16 px keep the look they have always had: a gap that follows the shapes.
-            PercentageSize.Small when percent is null || iconSize % 16 == 0 => pixels.Select(p => Around(new Rectangle(p.X, p.Y, 1, 1))).ToArray(),
-            // Elsewhere glyph leftovers would show between and inside the digits, so clear the whole box.
-            _ => [Around(new Rectangle(origin.X, origin.Y, width, height))],
-        };
-
-        return new PercentLayout(pixels, cleared, !numberOnly);
+        return new PercentLayout(pixels, !numberOnly);
     }
 
     private static DigitFont FontFor(int iconSize, PercentageSize percentageSize)
