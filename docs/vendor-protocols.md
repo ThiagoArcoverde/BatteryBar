@@ -31,3 +31,15 @@ Reference: [OpenRazer](https://github.com/openrazer/openrazer) (`driver/razercom
 ## Corsair (not supported yet)
 
 Current Corsair wireless devices (Slipstream, iCUE) use the "Bragi" protocol. In public sources we could confirm the property ids (battery level `0x0F`, battery status `0x10`) and the GET packet (`08 02 <property> 00`). We could not confirm how devices behind a dongle are addressed, the report format on Windows, or the meaning of the status values. Rather than send unverified commands to hardware, Corsair waits for a device to test with. Many Corsair **headsets** already work through [HeadsetControl](https://github.com/Sapd/HeadsetControl).
+
+## Inphic HS6219 receivers (not supported yet)
+
+Many other Inphic mice (A1, A9, the DR series, F8, F9, ...) use an HS6219 receiver (`32C2:0027`), which speaks a different protocol from the `249A:5C2F` one. Third-party projects document a status read and report testing it on hardware:
+
+- Collection on usage page `FF0F`, usage `0x01`, report ID `0x0E`: 16-byte output report, 32-byte input report.
+- Request: `0E 20`, zero-padded. The answer starts with `0E 20`, and the receiver also sends it on its own when the link goes up or down.
+- Byte 8 (report ID is byte 0): bits 0-6 = level 0-100, bit 7 = charging. Byte 9: bit 7 = mouse online. While the mouse is offline, the level byte can still read 100.
+
+Sources: [open-inphic-driver protocol notes](https://github.com/BruceZhang1993/open-inphic-driver/blob/HEAD/docs/x9-pro-protocol.en.md) (MIT, verified on an X9 PRO), [inphic-mouse-linux-config](https://github.com/helberadrian/inphic-mouse-linux-config) (MIT, tried on a YC-CYBER) and a [DEXP GS Flare capture](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/4205) on the same receiver.
+
+There is no built-in profile because the [profile format](hid-profiles.md) cannot express this answer: it has no bit masks, so it can neither separate the charging bit from the level nor test the online bit while the other bits of byte 9 vary. Support needs masks in the format or a dedicated provider, and an owner to test it.

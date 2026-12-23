@@ -1,0 +1,25 @@
+// Ajazz and Inphic (IN9) mice on the "Wireless-Receiver" 2.4 GHz receiver (249A:5C2F).
+// 33-byte reports without a report ID, so index 0 is the 00 Windows adds:
+// 00 10 00 01 -> 00 10 00 01 ... <13: 1 = charging> <14: level> <15: 1 = mouse online>.
+// The online byte is part of "match", so a mouse that is off does not keep showing its old level.
+// 0x10 only reads the device information. The same protocol has write and factory reset commands: never add them.
+// An Ajazz owner confirmed that the mouse shows up; model and level not checked against the vendor software.
+// Inphic mice not tested with BatteryBar. Protocol references:
+// github.com/Uwith/inphic-mouse-macos (MIT), github.com/RuiShu1024/InphicMouse (notes only, no license).
+{
+  "name": "Ajazz / Inphic mouse",
+  "kind": "mouse",
+  "vendorId": "0x249A",
+  "productIds": ["0x5C2F"],
+  "usagePage": "0x0001",
+  "usage": "0x0000",
+  "request": { "type": "output", "data": "00 10 00 01" },
+  "response": {
+    "type": "input",
+    "match": "00 10 00 01 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 01",
+    "batteryOffset": 14,
+    "batteryMin": 1,
+    "statusOffset": 13,
+    "chargingStatus": ["01"]
+  }
+}
