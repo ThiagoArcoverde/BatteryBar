@@ -295,4 +295,108 @@ public class ProfileHidBatteryProviderTests
 
         await Eventually.True(() => device.OpenChannels == 0);
     }
+    [Fact]
+    public async Task Other_profile_for_a_listened_device_starts_over()
+    {
+        var device = Device();
+        HidBatteryProfile[] profiles = [PassiveProfile()];
+        using var provider = new ProfileHidBatteryProvider(() => profiles, new FakeHid(device), _time);
+        await Read(provider);
+        await Eventually.True(() => device.OpenChannels == 1);
+        device.Push(5, 2, 70, 0);
+        await Eventually.True(() => Read(provider).Result.Count == 1);
+
+        profiles = [PassiveProfile() with { Response = new HidResponse { Match = "05 02", BatteryOffset = 3 } }];
+
+        Assert.Empty(await Read(provider));
+        await Eventually.True(() => device.Opened.Count == 2 && device.OpenChannels == 1);
+        device.Push(5, 2, 70, 33);
+        await Eventually.True(() => Read(provider).Result.Count == 1);
+        Assert.Equal(33, (await Read(provider))[0].Percent);
+    }
+
+    [Fact]
+    public async Task Same_profile_instance_keeps_listening_when_others_change()
+    {
+        var device = Device();
+        var profile = PassiveProfile();
+        HidBatteryProfile[] profiles = [profile];
+        using var provider = new ProfileHidBatteryProvider(() => profiles, new FakeHid(device), _time);
+        await Read(provider);
+        await Eventually.True(() => device.OpenChannels == 1);
+        device.Push(5, 2, 70, 0);
+        await Eventually.True(() => Read(provider).Result.Count == 1);
+
+        profiles = [InputProfile() with { VendorId = "9999" }, profile];
+
+        Assert.Equal(70, Assert.Single(await Read(provider)).Percent);
+        Assert.Single(device.Opened);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Removed_profile_stops_listening_and_hides_the_device(bool connected)
+    {
+        var device = Device();
+        var hid = new FakeHid(device);
+        HidBatteryProfile[] profiles = [PassiveProfile()];
+        using var provider = new ProfileHidBatteryProvider(() => profiles, hid, _time);
+        await Read(provider);
+        await Eventually.True(() => device.OpenChannels == 1);
+        device.Push(5, 2, 70, 0);
+        await Eventually.True(() => Read(provider).Result.Count == 1);
+
+        if (!connected)
+        {
+            hid.Devices.Clear();
+        }
+
+        profiles = [];
+
+        Assert.Empty(await Read(provider));
+        if (connected)
+        {
+            await Eventually.True(() => device.OpenChannels == 0);
+        }
+    }
+
+    [Fact]
+    public async Task Level_known_from_another_profile_is_not_reused()
+    {
+        var device = Device();
+        HidBatteryProfile[] profiles = [InputProfile()];
+        using var provider = new ProfileHidBatteryProvider(() => profiles, new FakeHid(device), _time);
+        device.OnWrite = _ => device.Push(5, 2, 80, 0);
+        Assert.Single(await Read(provider));
+
+        // Charging without a level: only the last known one could fill it in.
+        device.OnWrite = _ => device.Push(5, 2, 200, 1);
+        Assert.Equal(80, Assert.Single(await Read(provider)).Percent);
+        profiles = [InputProfile()];
+        Assert.Empty(await Read(provider));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Collection_that_cannot_give_the_answer_is_left_alone(bool feature)
+    {
+        var device = FakeHidDevice.Create(Vid, Pid, 0xFF00, output: 16);
+        using var provider = Provider(feature ? FeatureProfile() : InputProfile(), device);
+
+        Assert.Empty(await Read(provider));
+        Assert.Empty(device.Opened);
+    }
+
+    [Fact]
+    public async Task Collection_without_input_reports_is_not_listened_to()
+    {
+        var device = FakeHidDevice.Create(Vid, Pid, 0xFF00, output: 16);
+        using var provider = Provider(PassiveProfile(), device);
+
+        Assert.Empty(await Read(provider));
+        await Task.Delay(50);
+        Assert.Empty(device.Opened);
+    }
 }

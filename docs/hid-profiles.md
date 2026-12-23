@@ -7,9 +7,19 @@ BatteryBar only ever **writes** to a device that matches a profile. Devices with
 ## Where profiles live
 
 - Built-in: `profiles/*.json` in this repository, embedded into the executable.
-- User: `%APPDATA%\BatteryBar\profiles\*.json` (*Settings → Open profiles folder*). Loaded first, so a user file overrides a built-in one for the same device.
+- User: `%APPDATA%\BatteryBar\profiles\*.json`. They come first, so a user file overrides a built-in one for the same device.
 
-Profiles are read at startup; restart BatteryBar after editing one.
+The easiest way to add one is *Settings → Missing a device? → I have a profile*: choose the file, drop it on the window, or paste its text. BatteryBar checks it, says what is wrong if it cannot be used, and asks before adding a profile that:
+
+- has a `request`, since it sends commands to the device;
+- replaces one you added before for the same device (the old file goes to the Recycle Bin);
+- overrides a built-in one.
+
+It is used right away. *Added by you* lists the user profiles with their state, and removes them.
+
+You can also edit the files yourself (*open profiles folder*). Click *Refresh now* at the top of the settings to read them again; no restart needed.
+
+A file with any invalid value is not used at all, and *Added by you* names the field.
 
 ## Format
 
@@ -30,8 +40,8 @@ A file holds one profile or an array of them. Comments and trailing commas are a
   "response": {
     "type": "input",                           // "input" (interrupt IN) or "feature" (GET_REPORT)
     "match": "06 ?? B0",                       // prefix identifying the answer, from the report ID byte; ?? = any byte
-    "batteryOffset": 3,                        // index of the battery byte, report ID is index 0
-    "batteryMax": 100,                         // raw value meaning 100% (100, 255, 4, ...); values above it are ignored
+    "batteryOffset": 3,                        // index of the battery byte, 1 or more: index 0 is the report ID
+    "batteryMax": 100,                         // raw value meaning 100%, up to 255 (100, 255, 4, ...); values above it are ignored
     "batteryMin": 0,                           // values below it mean "unknown"
     "statusOffset": 4,                         // optional status byte
     "chargingStatus": ["03"],                  // status values meaning charging (level kept from the last report if missing)
@@ -45,12 +55,12 @@ A file holds one profile or an array of them. Comments and trailing commas are a
 
 ## Finding the protocol
 
-1. *Settings → Export HID report* lists every HID collection with its VID:PID, usage page and report sizes. Vendor protocols live on usage pages `FF00`–`FFFF`.
+1. *Settings → Missing a device? → export HID report* lists every HID collection with its VID:PID, usage page and report sizes. Vendor protocols live on usage pages `FF00`–`FFFF`.
 2. Capture what the vendor software sends while it shows the battery:
    - [USBPcap](https://desowin.org/usbpcap/) + [Wireshark](https://www.wireshark.org/) on Windows, filter `usbhid` or `usb.transfer_type == 0x01`; or
    - if the vendor has a web configurator (WebHID), the browser DevTools (`navigator.hid` calls) show the exact reports.
 3. Look for a short OUT/SET_REPORT followed by an IN/GET_REPORT where one byte tracks the battery (compare at two different charge levels and while charging).
-4. Write the profile, drop it in the user folder, restart BatteryBar and compare with the vendor software.
+4. Write the profile, add it and compare with the vendor software.
 
 Only send commands you saw the vendor software send: unknown commands can change device settings or firmware state.
 
@@ -70,9 +80,9 @@ Without `request`, BatteryBar keeps the collection open read-only and decodes ev
 
 The built-in profile reads the level as 0-100, which a mouse owner confirmed. Some models on the same receiver are reported to use 0-10 instead, and would always show 10% or less. If yours does:
 
-1. copy `profiles/attack-shark.json` from this repository to `%APPDATA%\BatteryBar\profiles`;
+1. download `profiles/attack-shark.json` from this repository;
 2. add `"batteryMax": 10` to its `response`;
-3. restart BatteryBar, and [tell us the model](https://github.com/ThiagoArcoverde/BatteryBar/issues/4).
+3. add it in *Settings → Missing a device? → I have a profile*, and [tell us the model](https://github.com/ThiagoArcoverde/BatteryBar/issues/4).
 
 ## Device icons
 

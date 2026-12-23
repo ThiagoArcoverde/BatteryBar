@@ -55,6 +55,11 @@ internal static class HidDevices
         return col < 0 ? path : path[..col];
     }
 
+    // HID over Bluetooth is enumerated under the service class: 1124 for classic devices, 1812 for low energy ones.
+    private static bool IsBluetooth(string path) =>
+        path.Contains("{00001124-0000-1000-8000-00805f9b34fb}", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("{00001812-0000-1000-8000-00805f9b34fb}", StringComparison.OrdinalIgnoreCase);
+
     private static string? GetPath(IntPtr set, ref SpDeviceInterfaceData data)
     {
         SetupDiGetDeviceInterfaceDetailW(set, ref data, IntPtr.Zero, 0, out var required, IntPtr.Zero);
@@ -105,7 +110,8 @@ internal static class HidDevices
                 : "";
 
             return new HidCollection(path, InterfaceKey(path), attributes.VendorId, attributes.ProductId, product,
-                caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength);
+                caps.UsagePage, caps.Usage, caps.InputReportByteLength, caps.OutputReportByteLength, caps.FeatureReportByteLength,
+                IsBluetooth(path));
         }
         finally
         {

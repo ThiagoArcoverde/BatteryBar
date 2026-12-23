@@ -26,6 +26,9 @@ CI builds and tests Core on Windows, Linux and macOS, and the whole solution on 
 - `UpdateChecker`: the once-a-day update check, with `IReleaseSource` and `IUpdateStateStore` as ports.
 - `ExecutableSwap`: replaces the running executable with a new version, or puts it back. See [updates.md](updates.md).
 - `HidBatteryProfile`: declarative vendor protocol (request bytes, response match, battery byte) and its decoding.
+- `HidProfileFile`: checks a profile file completely and names the first field that cannot work. A profile that failed only when it met its device would take the others down with it.
+- `ProfileCatalog`: the profiles in use, user files before the built-in ones, and installing and removing them. Files that did not change keep their profile instances on a reload, so `ProfileHidBatteryProvider` only restarts the devices whose profile is another one.
+- `ConnectedDevice`, `ReplugDetector`, `SupportRequest`: the *Add device* flow: one entry per device, which one was unplugged and plugged back in, and the text of the request.
 - `IHidPort`: port to the HID devices of the platform (see below).
 - `ProfileHidBatteryProvider`, `LogitechBatteryProvider`, `RazerBatteryProvider`: the providers that need nothing but the HID port.
 - `HeadsetControlOutput`: parser for `headsetcontrol -b -o json`.
@@ -85,3 +88,4 @@ The Start menu shortcut (`StartMenuShortcut`, `IShellLinkW`) is not a setting: t
 - `TrayIconRenderer`: paints the device glyph and the percentage at the current DPI's small-icon size (manifest is PerMonitorV2) and picks colors from the taskbar theme (`SystemUsesLightTheme`). Where the digits go and how big they are, for each *Percentage size*, is computed by `PercentLayout` in Core.
 - `UpdateController`: runs the update checks and installs and tells the tray menu and the settings window what to show.
 - `SettingsWindow`: WPF with the built-in Fluent theme (`ThemeMode`), saved on every change.
+- `AddDeviceWindow`: the *Add device* flow, opened over the settings. It shows a new profile as working only after a reading made with it.

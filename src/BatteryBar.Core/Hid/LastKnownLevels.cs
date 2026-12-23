@@ -9,6 +9,14 @@ public sealed class LastKnownLevels
     private readonly Dictionary<string, int> _levels = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
 
+    public void Forget(string deviceId)
+    {
+        lock (_lock)
+        {
+            _levels.Remove(deviceId);
+        }
+    }
+
     public BatteryReading? ToReading(string deviceId, string name, HidBatteryState state, string source, DateTimeOffset now, DeviceKind kind = DeviceKind.Unknown)
     {
         lock (_lock)
