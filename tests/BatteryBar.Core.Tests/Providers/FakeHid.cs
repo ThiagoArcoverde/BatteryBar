@@ -30,6 +30,9 @@ internal sealed class FakeHidDevice(HidCollection collection)
 
     public Action<byte[]>? OnWrite { get; set; }
 
+    /// <summary>Writes stay pending until cancelled, as when a dongle does not take the report.</summary>
+    public bool WritesHang { get; set; }
+
     public Func<byte[], bool>? OnSetFeature { get; set; }
 
     public Func<byte[], bool>? OnGetFeature { get; set; }
@@ -126,13 +129,17 @@ internal sealed class FakeHidDevice(HidCollection collection)
             }
         }
 
-        public ValueTask WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellationToken)
+        public async ValueTask WriteAsync(ReadOnlyMemory<byte> report, CancellationToken cancellationToken)
         {
             Require(access != HidAccess.Listen);
             var copy = report.ToArray();
             device.Record("write", device._written, copy);
+            if (device.WritesHang)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
             device.OnWrite?.Invoke(copy);
-            return ValueTask.CompletedTask;
         }
 
         public bool SetFeature(byte[] report)
