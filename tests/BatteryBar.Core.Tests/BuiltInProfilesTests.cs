@@ -117,4 +117,60 @@ public class BuiltInProfilesTests
     {
         Assert.False(For(0xA8A5, 0x2255, 0xFF01, 0x10).TryDecode(Convert.FromHexString(hex), out _));
     }
+
+    private static HidBatteryProfile WirelessReceiver249A => For(0x249A, 0x5C2F, 0x0001, 0x0000);
+
+    // Captured on 249A:5C2F (github.com/Uwith/inphic-mouse-macos, docs/STATUS.md), with the report ID 00 prepended.
+    // The other frames change single bytes of it.
+    private static byte[] CapturedInphicAnswer() =>
+        Convert.FromHexString(
+            "001000010B4D39303984011101005601" + "00000000000000000000000000000000DD");
+
+    [Fact]
+    public void Wireless_receiver_captured_answer()
+    {
+        Assert.True(WirelessReceiver249A.TryDecode(CapturedInphicAnswer(), out var state));
+        Assert.Equal(new HidBatteryState(86, false), state);
+    }
+
+    [Fact]
+    public void Wireless_receiver_charging()
+    {
+        var report = CapturedInphicAnswer();
+        report[13] = 0x01;
+
+        Assert.True(WirelessReceiver249A.TryDecode(report, out var state));
+        Assert.Equal(new HidBatteryState(86, true), state);
+    }
+
+    [Theory]
+    [InlineData(15, 0x00)] // mouse offline
+    [InlineData(14, 0x00)] // no level
+    [InlineData(1, 0x11)] // answer to another command
+    public void Wireless_receiver_other_answers_give_no_reading(int offset, byte value)
+    {
+        var report = CapturedInphicAnswer();
+        report[offset] = value;
+
+        Assert.False(WirelessReceiver249A.TryDecode(report, out _));
+    }
+
+    [Fact]
+    public void Wireless_receiver_sends_only_the_read_command()
+    {
+        var request = WirelessReceiver249A.BuildRequest(33)!;
+
+        Assert.Equal(33, request.Length);
+        Assert.Equal(Convert.FromHexString("00100001"), request[..4]);
+        Assert.All(request[4..], b => Assert.Equal(0, b));
+    }
+
+    [Theory]
+    [InlineData(0x0001, 0x0002)]
+    [InlineData(0x0001, 0x0006)]
+    [InlineData(0x000C, 0x0001)]
+    public void Wireless_receiver_ignores_the_other_collections(int usagePage, int usage)
+    {
+        Assert.DoesNotContain(All, p => p.Matches(0x249A, 0x5C2F, usagePage, usage));
+    }
 }
