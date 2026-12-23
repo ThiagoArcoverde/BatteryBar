@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
 using BatteryBar.Core;
+using BatteryBar.Core.Hid;
 using BatteryBar.Core.Updates;
 using BatteryBar.Infrastructure;
 
@@ -23,14 +24,17 @@ public partial class SettingsWindow : Window
 
     private readonly Func<AppSettings> _getSettings;
     private readonly Action<AppSettings> _saveSettings;
+    private readonly DeviceSupport _support;
     private IReadOnlyList<BatteryReading> _readings = [];
     private UpdateView _update = new(null, UpdateActivity.None);
+    private AddDeviceWindow? _addDevice;
     private bool _loading;
 
     internal SettingsWindow(
         Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, Action checkForUpdates,
-        Action installUpdate, bool welcome)
+        Action installUpdate, DeviceSupport support, bool welcome)
     {
+        _support = support;
         _getSettings = getSettings;
         _saveSettings = saveSettings;
         InitializeComponent();
@@ -63,8 +67,18 @@ public partial class SettingsWindow : Window
         TaskbarSettingsButton.Click += (_, _) => Open("ms-settings:taskbar");
 
         RefreshButton.Click += (_, _) => refresh();
-        ExportHidButton.Click += (_, _) => Open(HidReport.Write(AppPaths.HidReportFile));
-        OpenProfilesButton.Click += (_, _) =>
+        AddDeviceButton.Click += (_, _) => AddDevice(w => w.ShowDevices());
+        HaveProfileButton.Click += (_, _) => AddDevice(w => w.ShowInstall());
+        DragOver += (_, e) => ProfileDrop.Accept(e);
+        // Explorer waits for the drop to return, so the dialog only opens after it.
+        Drop += (_, e) =>
+        {
+            var files = ProfileDrop.Files(e);
+            Dispatcher.BeginInvoke(() => AddDevice(w => w.ShowInstall(files)));
+        };
+        Loaded += (_, _) => ShowAddedProfiles();
+        ExportHidLink.Click += (_, _) => Open(HidReport.Write(AppPaths.HidReportFile));
+        OpenProfilesLink.Click += (_, _) =>
         {
             Directory.CreateDirectory(AppPaths.ProfilesDirectory);
             Open(AppPaths.ProfilesDirectory);
@@ -81,6 +95,8 @@ public partial class SettingsWindow : Window
         DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, update => Save(update))).ToArray();
         NoDevicesCard.Visibility = readings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SummaryText.Text = Strings.Summary(readings.Count, DateTime.Now);
+        ShowAddedProfiles();
+        _addDevice?.ShowReadings();
     }
 
     internal void ShowUpdate(UpdateView update)
@@ -107,6 +123,60 @@ public partial class SettingsWindow : Window
     }
 
     internal void BringUpdateIntoView() => UpdateRow.BringIntoView();
+
+    private void AddDevice(Action<AddDeviceWindow> open)
+    {
+        if (_addDevice is not null)
+        {
+            return;
+        }
+
+        _addDevice = new AddDeviceWindow(_support) { Owner = this };
+        try
+        {
+            open(_addDevice);
+            _addDevice.ShowDialog();
+        }
+        finally
+        {
+            _addDevice = null;
+        }
+
+        ShowAddedProfiles();
+    }
+
+    private async void ShowAddedProfiles()
+    {
+        var installed = _support.Catalog.Installed;
+        if (installed.Count > 0)
+        {
+            var connected = await _support.ConnectedAsync();
+            // The list may have changed while the devices were being listed.
+            installed = _support.Catalog.Installed;
+            var rows = installed.Select(f => new AddedProfileRow(f, ProfileCatalog.StatusOf(f, connected, _readings))).ToArray();
+            if (AddedList.ItemsSource is not AddedProfileRow[] shown || !shown.SequenceEqual(rows))
+            {
+                // Only when something changed: new rows take the keyboard focus away from the old ones.
+                AddedList.ItemsSource = rows;
+            }
+        }
+
+        AddedCard.Visibility = installed.Count > 0 || AddedError.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AddedList.Visibility = installed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnRemoveProfile(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not AddedProfileRow row)
+        {
+            return;
+        }
+
+        AddedError.Text = _support.TryRemove(row.File) ? "" : Strings.ProfileNotRemoved(row.Name);
+        AddedError.Visibility = AddedError.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowAddedProfiles();
+        AddDeviceButton.Focus();
+    }
 
     private void OpenReleasePage()
     {
@@ -148,8 +218,12 @@ public partial class SettingsWindow : Window
         InstallButton.Content = Strings.Install;
         MissingTitle.Text = Strings.MissingDevice;
         MissingHint.Text = Strings.MissingDeviceHint;
-        ExportHidButton.Content = Strings.ExportHid;
-        OpenProfilesButton.Content = Strings.OpenProfiles;
+        AddDeviceButton.Content = Strings.AddDevice;
+        HaveProfileButton.Content = Strings.HaveProfile;
+        AddedTitle.Text = Strings.AddedProfiles;
+        ProfileWritersRun.Text = Strings.ProfileWriters;
+        ExportHidRun.Text = Strings.ExportHid;
+        OpenProfilesRun.Text = Strings.OpenProfiles;
         VersionText.Text = $"BatteryBar {typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)}";
     }
 
@@ -218,6 +292,15 @@ public partial class SettingsWindow : Window
 
     private static void Open(string target) =>
         Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+}
+
+internal sealed record AddedProfileRow(InstalledProfile File, ProfileStatus State)
+{
+    public string Name => File.Name;
+    public string Glyph => State == ProfileStatus.Unusable ? "\uE7BA" : TrayIconRenderer.Glyph(File.Kind);
+    public string Status => File.Content.Problem is { } problem ? Strings.Problem(problem) : Strings.Status(State);
+    public string RemoveLabel => Strings.RemoveProfile(Name);
+    public string RemoveHint => Strings.RemoveProfileHint;
 }
 
 internal sealed class DeviceRow : INotifyPropertyChanged

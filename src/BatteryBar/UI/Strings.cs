@@ -1,5 +1,6 @@
 using System.Globalization;
 using BatteryBar.Core;
+using BatteryBar.Core.Hid;
 using BatteryBar.Core.Updates;
 
 namespace BatteryBar.UI;
@@ -109,9 +110,136 @@ internal static class Strings
     public static string DefaultThreshold => T("Default", "Padrão");
     public static string MissingDevice => T("Missing a device?", "Falta algum dispositivo?");
     public static string MissingDeviceHint => T(
-        "Bluetooth devices work out of the box. 2.4 GHz dongles use vendor protocols: add a profile or open an issue with the HID report.",
-        "Dispositivos Bluetooth funcionam direto. Dongles 2.4 GHz usam protocolo do fabricante: adicione um perfil ou abra uma issue com o relatório HID.");
-    public static string ExportHid => T("Export HID report", "Exportar relatório HID");
-    public static string OpenProfiles => T("Open profiles folder", "Abrir pasta de perfis");
+        "Bluetooth devices work out of the box. Some wireless receivers need a profile, a small file that teaches BatteryBar how to read them. We help you get one.",
+        "Dispositivos Bluetooth funcionam direto. Alguns receptores sem fio precisam de um perfil, um pequeno arquivo que ensina o BatteryBar a ler a bateria deles. Nós ajudamos você a conseguir um.");
+    public static string AddDevice => T("Add device", "Adicionar dispositivo");
+    public static string HaveProfile => T("I have a profile", "Já tenho um perfil");
+    public static string AddedProfiles => T("Added by you", "Adicionados por você");
+    public static string ProfileWriters => T("For profile authors:", "Para quem cria perfis:");
+    public static string ExportHid => T("export HID report", "exportar relatório HID");
+    public static string OpenProfiles => T("open profiles folder", "abrir pasta de perfis");
+    public static string RemoveProfile(string name) => T($"Remove {name}", $"Remover {name}");
+    public static string RemoveProfileHint => T("Remove (goes to the Recycle Bin)", "Remover (vai para a Lixeira)");
+    public static string ProfileNotRemoved(string name) => T(
+        $"Could not remove {name}. Is the file open in another program?",
+        $"Não foi possível remover {name}. O arquivo está aberto em outro programa?");
+
+    public static string Status(ProfileStatus status) => status switch
+    {
+        ProfileStatus.Working => T("Working", "Funcionando"),
+        ProfileStatus.NoAnswer => T("No answer yet. Is the device turned on?", "Ainda sem resposta. O dispositivo está ligado?"),
+        _ => T("Device not connected", "Dispositivo não conectado"),
+    };
+
+    public static string Problem(ProfileProblem problem) => problem.Kind switch
+    {
+        ProfileProblemKind.Unreadable => T("This file could not be read.", "Não foi possível ler este arquivo."),
+        ProfileProblemKind.NotJson => T(
+            "This is not a profile, or part of it is missing. Copy or download it again.",
+            "Isto não é um perfil, ou falta uma parte dele. Copie ou baixe de novo."),
+        ProfileProblemKind.Empty => T("There is no profile in this file.", "Não há nenhum perfil neste arquivo."),
+        ProfileProblemKind.Missing => T(
+            $"The profile is incomplete: \"{problem.Field}\" is missing. Tell this to whoever sent it to you.",
+            $"O perfil está incompleto: falta \"{problem.Field}\". Avise quem enviou para você."),
+        _ => T(
+            $"The profile has a mistake in \"{problem.Field}\". Tell this to whoever sent it to you.",
+            $"O perfil tem um erro em \"{problem.Field}\". Avise quem enviou para você."),
+    };
+
+    public static string Back => T("Back", "Voltar");
+    public static string Close => T("Close", "Fechar");
+    public static string Cancel => T("Cancel", "Cancelar");
+
+    public static string ChooseTitle => T("Which one is yours?", "Qual destes é o seu?");
+    public static string ChooseHint => T(
+        "Connected to this PC, without a battery reading. Devices that have no battery may show up too.",
+        "Conectados a este PC, sem leitura de bateria. Aparelhos sem bateria também podem aparecer.");
+    public static string NothingToChoose => T(
+        "Every connected device already shows its battery. Plug in the one you want to add.",
+        "Todos os dispositivos conectados já mostram a bateria. Conecte o que você quer adicionar.");
+    public static string DontKnow => T("I don't know which one", "Não sei qual é");
+    public static string DontKnowHint => T("Unplug it and plug it back in to find out", "Tire da USB e coloque de novo para descobrir");
+    public static string UnknownKind => T("Receiver or other device", "Receptor ou outro dispositivo");
+    public static string KnownNoAnswer => T("Has a profile, but gave no answer", "Já tem perfil, mas não respondeu");
+
+    public static string ReplugTitle => T("Let's find it", "Vamos descobrir");
+    public static string ReplugStep => T(
+        "Take the receiver or the cable of the device out of the USB port.",
+        "Tire da entrada USB o receptor ou o cabo do dispositivo.");
+    public static string ReplugUnplugged => T("Got it. Now plug it back in.", "Percebi. Agora coloque de volta.");
+    public static string ReplugWorks(string name) => T(
+        $"{name} already shows its battery. Is it another one? Unplug that one.",
+        $"{name} já mostra a bateria. É outro? Então tire o outro.");
+
+    public static string AskTitle => T("Ask for support", "Pedir suporte");
+    public static string AskHint(string name) => T(
+        $"BatteryBar can't read {name} yet. Send this request and someone may create a profile for it. There is no guarantee: it depends on the device.",
+        $"O BatteryBar ainda não sabe ler {name}. Envie este pedido e alguém poderá criar um perfil. Não há garantia: depende do dispositivo.");
+    public static string AskHintKnown(string name) => T(
+        $"{name} has a profile, but gave no answer. First, turn the device on and wait a minute. If it still doesn't show up, send this request.",
+        $"{name} já tem um perfil, mas não respondeu. Primeiro, ligue o dispositivo e espere um minuto. Se ele continuar sem aparecer, envie este pedido.");
+    public static string ModelLabel => T("Brand and model (helps a lot)", "Marca e modelo (ajuda muito)");
+    public static string PreviewLabel => T("This is everything that will be sent:", "Isto é tudo o que será enviado:");
+    public static string PreviewHint => T(
+        "No serial numbers and nothing about your other devices.",
+        "Está em inglês para que mais gente possa ajudar. Não tem número de série nem nada sobre os outros dispositivos.");
+    public static string AskOnGitHub => T("Ask on GitHub", "Pedir no GitHub");
+    public static string CopyRequest => T("Copy request", "Copiar pedido");
+    public static string AskAccount => T(
+        "GitHub is public and needs a free account. No account? Copy the request and send it through someone who has one.",
+        "O GitHub é público e precisa de uma conta gratuita. Não tem conta? Copie o pedido e envie por alguém que tenha.");
+    public static string Copied => T("Copied.", "Copiado.");
+    public static string NotCopied => T(
+        "Could not copy. Select the text above and press Ctrl+C.",
+        "Não foi possível copiar. Selecione o texto acima e pressione Ctrl+C.");
+    public static string OpenedInBrowser => T(
+        "Continue in the browser: check the text and create the issue there. The answer arrives on that page.",
+        "Continue no navegador: confira o texto e crie a issue lá. A resposta chega naquela página.");
+    public static string BrowserNotOpened => T(
+        "The browser did not open. Copy the request instead.",
+        "O navegador não abriu. Use Copiar pedido.");
+    public static string PasteInBrowser => T(
+        "The request is copied. In the browser, paste it into the description and create the issue.",
+        "O pedido foi copiado. No navegador, cole na descrição e crie a issue.");
+
+    public static string InstallTitle => T("Add a profile", "Adicionar um perfil");
+    public static string InstallHint => T(
+        "Use the file you received. If you received text, copy it and choose Paste.",
+        "Use o arquivo que você recebeu. Se recebeu um texto, copie-o e escolha Colar.");
+    public static string DropHere => T("Drop the file here", "Solte o arquivo aqui");
+    public static string ChooseFile => T("Choose file", "Escolher arquivo");
+    public static string Paste => T("Paste", "Colar");
+    public static string ProfileFiles => T("Profiles", "Perfis");
+    public static string AllFiles => T("All files", "Todos os arquivos");
+    public static string OneFileAtATime => T("One file at a time, please.", "Um arquivo por vez, por favor.");
+    public static string NothingToPaste => T("There is no copied text.", "Não há nenhum texto copiado.");
+
+    public static string ConfirmTitle(string name) => T($"Add {name}?", $"Adicionar {name}?");
+    public static string ConfirmDevices(string devices) => T($"For the device {devices}.", $"Para o dispositivo {devices}.");
+    public static string ConfirmCommands(string commands) => T(
+        $"This profile sends commands to the device ({commands}). A wrong command can change its settings. Only continue if you trust whoever sent it.",
+        $"Este perfil envia comandos ao dispositivo ({commands}). Um comando errado pode mudar as configurações dele. Continue só se confia em quem enviou.");
+    public static string ConfirmReplaces(string names) => T(
+        $"It replaces {names}, which goes to the Recycle Bin.",
+        $"Ele substitui {names}, que vai para a Lixeira.");
+    public static string ConfirmBuiltIn => T(
+        "BatteryBar already has a profile for this device. Yours will be used instead, until you remove it.",
+        "O BatteryBar já tem um perfil para este dispositivo. O seu será usado no lugar dele, até você remover.");
+    public static string Add => T("Add", "Adicionar");
+    public static string NotInstalled => T(
+        "The profile could not be saved. Nothing was changed.",
+        "Não foi possível salvar o perfil. Nada foi alterado.");
+
+    public static string InstalledTitle => T("Profile added", "Perfil adicionado");
+    public static string InstalledWorking(string name) => T(
+        $"{name} is working. Compare the level with the vendor's software.",
+        $"{name} está funcionando. Compare o nível com o programa do fabricante.");
+    public static string InstalledWaiting => T(
+        "Waiting for the device. Turn it on and use it a little: some take a minute or two to report.",
+        "Esperando o dispositivo. Ligue-o e use um pouco: alguns levam um ou dois minutos para informar.");
+    public static string InstalledNotConnected(string devices) => T(
+        $"The device ({devices}) is not connected. Plug in its receiver or cable.",
+        $"O dispositivo ({devices}) não está conectado. Conecte o receptor ou o cabo dele.");
+    public static string TryAgain => T("Check now", "Verificar agora");
     public static string Seconds(int s) => s < 60 ? $"{s} s" : $"{s / 60} min";
 }

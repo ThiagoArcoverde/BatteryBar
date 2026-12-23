@@ -29,7 +29,7 @@ It is a single small executable: no installer, no background service, no account
 - **Colors at a glance:** red is low, amber is medium, blue is high and green is charging.
 - **Low battery alerts**, with one limit for everything or a limit per device. Each discharge alerts once, so a level hovering around the limit does not spam you.
 - **Many sources:** Bluetooth, standard HID, Logitech and Razer protocols, and JSON profiles for other 2.4 GHz dongles.
-- **Teach it a new dongle** with a small [JSON profile](docs/hid-profiles.md), without writing code.
+- **Add a missing device** with a [guided request](#adding-a-device), or teach it a new dongle with a small [JSON profile](docs/hid-profiles.md).
 - **Light on your PC:** the main download is about 0.2 MB and has no third-party dependencies. You choose how often it reads the batteries, from 30 seconds to 5 minutes.
 - **Updates from the app**, checked against the published hash, with the previous version restored if the new one does not start.
 - **Light and dark themes**, in English and Portuguese, following Windows.
@@ -108,6 +108,7 @@ Get-FileHash .\BatteryBar-win-x64.zip -Algorithm SHA256
 | Read the batteries now, or exit | Right-click a battery icon |
 | Hide a device, or change its icon or alert limit | *Settings → Peripherals* |
 | Change the default limit, or turn all alerts off | *Settings → Alerts* |
+| Add a device, or remove a profile you added | *Settings → Missing a device?* |
 | Change the theme, the percentage size or the polling interval | *Settings → General* |
 
 <details>
@@ -117,7 +118,7 @@ Get-FileHash .\BatteryBar-win-x64.zip -Algorithm SHA256
 |---|---|
 | `%APPDATA%\BatteryBar\settings.json` | All settings |
 | `%APPDATA%\BatteryBar\updates.json` | When updates were last checked and the latest version seen |
-| `%APPDATA%\BatteryBar\profiles\*.json` | Your own HID profiles (loaded before the built-in ones) |
+| `%APPDATA%\BatteryBar\profiles\*.json` | Profiles you added (used before the built-in ones) |
 | `%APPDATA%\BatteryBar\hid-devices.txt` | Written by *Export HID report*, for bug reports |
 
 </details>
@@ -156,7 +157,22 @@ The executable is not code-signed, so SmartScreen may warn you on the first run.
 
 ## Adding a device
 
-A small JSON **profile** teaches BatteryBar a new dongle. It says which device to talk to, what to ask and where the battery is in the answer:
+Open *Settings → Missing a device? → Add device*. No file to write and no protocol to know:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/add-device-dark.png">
+  <img src="docs/images/add-device-light.png" alt="Add device: choose the device from a list, check and send the support request, and see the battery level once the profile is added" width="100%">
+</picture>
+
+1. **Choose your device.** Not sure which one it is? Unplug it, plug it back in, and BatteryBar finds it.
+2. **Ask for support.** BatteryBar writes the request and shows it before anything is sent: only the chosen device, no serial numbers. You send it from your browser, or copy it.
+3. **Add the profile you receive.** Drop the file on the window or paste its text. It works right away. If the profile sends commands to the device, BatteryBar asks you first.
+
+Some devices do not report their battery at all, so not every request ends in a profile.
+
+### Writing a profile
+
+A **profile** is a small JSON file that says which device to talk to, what to ask and where the battery is in the answer:
 
 ```json
 {
@@ -169,9 +185,7 @@ A small JSON **profile** teaches BatteryBar a new dongle. It says which device t
 }
 ```
 
-Save it in *Settings → Missing a device? → Open profiles folder* and restart BatteryBar. [docs/hid-profiles.md](docs/hid-profiles.md) documents the format and how to find a device's protocol. Only send commands you know to be read commands.
-
-**Can't find the protocol?** [Open an issue](https://github.com/ThiagoArcoverde/BatteryBar/issues/new) with the report from *Settings → Missing a device? → Export HID report*.
+[docs/hid-profiles.md](docs/hid-profiles.md) documents the format and how to find a device's protocol. Only send commands you know to be read commands.
 
 ## How it works
 

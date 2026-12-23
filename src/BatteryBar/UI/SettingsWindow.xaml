@@ -5,111 +5,9 @@
         Width="580" SizeToContent="Height" MaxHeight="860" MinHeight="300"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanMinimize"
-        ShowInTaskbar="True">
+        ShowInTaskbar="True" AllowDrop="True">
     <Window.Resources>
-        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <!-- App color instead of the Windows accent: the same green as a healthy battery in the tray, and
-             it stays readable when the user's accent is very dark or very light. -->
-        <SolidColorBrush x:Key="BrandBrush" Color="#2FA36B" />
-        <SolidColorBrush x:Key="OnBrandBrush" Color="White" />
-        <!-- Fluent controls (slider, focus, links) read these keys; overriding them here keeps the whole window on the app color. -->
-        <Color x:Key="SystemAccentColor">#2FA36B</Color>
-        <Color x:Key="SystemAccentColorPrimary">#2FA36B</Color>
-        <Color x:Key="SystemAccentColorSecondary">#2FA36B</Color>
-        <Color x:Key="SystemAccentColorTertiary">#2FA36B</Color>
-        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2FA36B" />
-        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#2B9662" />
-        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#278959" />
-        <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#2FA36B" />
-        <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#2FA36B" />
-        <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#2FA36B" />
-        <SolidColorBrush x:Key="SliderThumbBackground" Color="#2FA36B" />
-        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#2B9662" />
-        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#278959" />
-        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#2FA36B" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#2B9662" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#278959" />
-
-        <!-- Grouped card, like a section in Windows 11 Settings. -->
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="Divider" TargetType="Border">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
-        </Style>
-        <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="4,18,0,8" />
-        </Style>
-        <Style x:Key="Secondary" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="RowIcon" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-            <Setter Property="FontSize" Value="18" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,16,0" />
-        </Style>
-        <!-- One setting: icon, title + description, control on the right. -->
-        <Style x:Key="SettingRow" TargetType="Grid">
-            <Setter Property="Margin" Value="16,12" />
-            <Setter Property="MinHeight" Value="40" />
-        </Style>
-
-        <!-- Windows 11 toggle switch drawn over a CheckBox, so bindings stay plain IsChecked. -->
-        <Style x:Key="Switch" TargetType="CheckBox">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <DockPanel Background="Transparent">
-                            <Grid Width="40" Height="20" VerticalAlignment="Center" DockPanel.Dock="Right">
-                                <Border x:Name="Track" CornerRadius="10" BorderThickness="1"
-                                        BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
-                                        Background="{DynamicResource ControlAltFillColorSecondaryBrush}" />
-                                <Ellipse x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0"
-                                         Fill="{DynamicResource TextFillColorSecondaryBrush}" />
-                            </Grid>
-                            <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"
-                                              TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        </DockPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource BrandBrush}" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource BrandBrush}" />
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
-                                <Setter TargetName="Knob" Property="Margin" Value="0,0,4,0" />
-                                <Setter TargetName="Knob" Property="Fill" Value="{StaticResource OnBrandBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Knob" Property="Width" Value="14" />
-                                <Setter TargetName="Knob" Property="Height" Value="14" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.4" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Padding" Value="0" />
-        </Style>
+        <ResourceDictionary Source="Styles.xaml" />
     </Window.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -353,7 +251,7 @@
                             <TextBlock x:Name="UpdateHint" Style="{StaticResource Secondary}" Margin="0,0,12,0" />
                             <TextBlock x:Name="UpdateAvailableText" FontWeight="SemiBold" Margin="0,12,0,0">
                                 <Run x:Name="UpdateAvailableRun" />
-                                <Hyperlink x:Name="UpdateNotesLink" FontWeight="Normal" Foreground="{StaticResource BrandBrush}"><Run x:Name="UpdateNotesRun" /></Hyperlink>
+                                <Hyperlink x:Name="UpdateNotesLink" FontWeight="Normal"><Run x:Name="UpdateNotesRun" /></Hyperlink>
                             </TextBlock>
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <Button x:Name="InstallButton" Padding="12,6" Margin="0,0,8,0" />
@@ -379,12 +277,45 @@
                     <StackPanel Grid.Column="1">
                         <TextBlock x:Name="MissingHint" Style="{StaticResource Secondary}" />
                         <WrapPanel Margin="0,12,0,0">
-                            <Button x:Name="ExportHidButton" Margin="0,0,8,6" Padding="12,6" />
-                            <Button x:Name="OpenProfilesButton" Margin="0,0,8,6" Padding="12,6" />
+                            <Button x:Name="AddDeviceButton" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,6" Padding="12,6" />
+                            <Button x:Name="HaveProfileButton" Margin="0,0,8,6" Padding="12,6" />
                         </WrapPanel>
                     </StackPanel>
                 </Grid>
             </Border>
+            <Border x:Name="AddedCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                <StackPanel Margin="16,12">
+                    <TextBlock x:Name="AddedTitle" />
+                    <ItemsControl x:Name="AddedList" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource RowIcon}" Text="{Binding Glyph}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource Secondary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="OnRemoveProfile"
+                                            ToolTip="{Binding RemoveHint}" AutomationProperties.Name="{Binding RemoveLabel}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="AddedError" Style="{StaticResource Secondary}" Margin="0,8,0,0" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Secondary}" Margin="4,4,4,0">
+                <Run x:Name="ProfileWritersRun" />
+                <Hyperlink x:Name="ExportHidLink"><Run x:Name="ExportHidRun" /></Hyperlink>
+                <Run Text="·" />
+                <Hyperlink x:Name="OpenProfilesLink"><Run x:Name="OpenProfilesRun" /></Hyperlink>
+            </TextBlock>
 
             <!-- Footer -->
             <DockPanel Margin="4,14,4,0">

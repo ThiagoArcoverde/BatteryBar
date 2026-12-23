@@ -4,6 +4,7 @@ namespace BatteryBar.Core.Hid;
 /// <param name="Path">Identifies the collection to the adapter that listed it; its format belongs to the platform.</param>
 /// <param name="InterfaceKey">Same value for the collections that belong to one interface of one device.</param>
 /// <param name="InputReportLength">In bytes, counting the report ID byte, as the other lengths. 0 when the collection has no such report.</param>
+/// <param name="IsBluetooth">Connected over Bluetooth instead of a cable or a receiver.</param>
 public sealed record HidCollection(
     string Path,
     string InterfaceKey,
@@ -14,7 +15,8 @@ public sealed record HidCollection(
     int Usage,
     int InputReportLength,
     int OutputReportLength,
-    int FeatureReportLength);
+    int FeatureReportLength,
+    bool IsBluetooth = false);
 
 /// <summary>What a collection is opened for.</summary>
 public enum HidAccess

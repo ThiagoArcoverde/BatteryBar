@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using BatteryBar.Core;
+using BatteryBar.Core.Hid;
 using BatteryBar.Core.Providers;
 using BatteryBar.Core.Updates;
 using BatteryBar.Infrastructure;
@@ -20,10 +21,12 @@ public partial class App : Application
     private BatteryMonitor _monitor = null!;
     private ProfileHidBatteryProvider? _profileProvider;
     private UpdateController _updates = null!;
+    private DeviceSupport _support = null!;
     private TrayController? _tray;
     private SettingsWindow? _window;
     private IReadOnlyList<BatteryReading>? _readings;
     private bool _refreshing;
+    private bool _refreshAgain;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -53,9 +56,11 @@ public partial class App : Application
         _settings = await _store.LoadAsync(_shutdown.Token);
         ApplyTheme(_settings.Theme);
 
-        var profiles = new Lazy<IReadOnlyList<Core.Hid.HidBatteryProfile>>(() => ProfileLoader.Load(AppPaths.ProfilesDirectory));
         var hid = new WindowsHid();
-        _profileProvider = new ProfileHidBatteryProvider(() => profiles.Value, hid);
+        var profiles = new ProfileCatalog(AppPaths.ProfilesDirectory, BuiltInProfiles.Load(), RecycleBin.Send);
+        profiles.Reload();
+        _support = new DeviceSupport(profiles, hid, () => _readings ?? [], () => _ = RefreshAsync(again: true));
+        _profileProvider = new ProfileHidBatteryProvider(() => profiles.Profiles, hid);
         _profileProvider.PushedReadingChanged += (_, _) => Dispatcher.BeginInvoke(async () => await RefreshAsync());
         _monitor = new BatteryMonitor([
             // Most specific first: a vendor profile knows more (charging state) than the generic sources.
@@ -141,10 +146,12 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private async Task RefreshAsync()
+    /// <param name="again">What is being read changed: a refresh that is already running is not enough.</param>
+    private async Task RefreshAsync(bool again = false)
     {
         if (_refreshing || _tray is null)
         {
+            _refreshAgain |= again;
             return;
         }
 
@@ -168,6 +175,19 @@ public partial class App : Application
         {
             _refreshing = false;
         }
+
+        if (_refreshAgain)
+        {
+            _refreshAgain = false;
+            await RefreshAsync();
+        }
+    }
+
+    private void ReloadProfiles()
+    {
+        // Picks up files that were put in the folder or edited by hand.
+        _support.Catalog.Reload();
+        _ = RefreshAsync(again: true);
     }
 
     private void Listen() => _singleInstance!.Listen(() => Dispatcher.BeginInvoke(() => ShowSettings()));
@@ -208,8 +228,8 @@ public partial class App : Application
         if (_window is null)
         {
             _window = new SettingsWindow(
-                () => _settings, OnSettingsChanged, () => _ = RefreshAsync(), () => _ = _updates.CheckNowAsync(),
-                () => _ = InstallUpdateAsync(), welcome);
+                () => _settings, OnSettingsChanged, ReloadProfiles, () => _ = _updates.CheckNowAsync(),
+                () => _ = InstallUpdateAsync(), _support, welcome);
             _window.ShowUpdate(_updates.View);
             _window.Closed += (_, _) => _window = null;
             if (_readings is not null)
