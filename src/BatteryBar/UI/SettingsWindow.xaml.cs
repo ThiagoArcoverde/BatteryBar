@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
 using BatteryBar.Core;
+using BatteryBar.Core.Updates;
 using BatteryBar.Infrastructure;
 
 namespace BatteryBar.UI;
@@ -23,9 +24,11 @@ public partial class SettingsWindow : Window
     private readonly Func<AppSettings> _getSettings;
     private readonly Action<AppSettings> _saveSettings;
     private IReadOnlyList<BatteryReading> _readings = [];
+    private UpdateView _update = new(null, UpdateActivity.None);
     private bool _loading;
 
-    internal SettingsWindow(Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, bool welcome)
+    internal SettingsWindow(
+        Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, Action checkForUpdates, bool welcome)
     {
         _getSettings = getSettings;
         _saveSettings = saveSettings;
@@ -53,6 +56,8 @@ public partial class SettingsWindow : Window
             Save(s => s with { PollIntervalSeconds = ((Option<int>)IntervalCombo.SelectedItem).Value });
         StartupSwitch.Click += (_, _) => Save(s => s with { StartWithWindows = StartupSwitch.IsChecked == true });
         StartMenuSwitch.Click += (_, _) => ApplyStartMenu();
+        UpdateSwitch.Click += (_, _) => Save(s => s with { CheckForUpdates = UpdateSwitch.IsChecked == true });
+        CheckNowButton.Click += (_, _) => checkForUpdates();
         TaskbarSettingsButton.Click += (_, _) => Open("ms-settings:taskbar");
 
         RefreshButton.Click += (_, _) => refresh();
@@ -62,6 +67,7 @@ public partial class SettingsWindow : Window
             Directory.CreateDirectory(AppPaths.ProfilesDirectory);
             Open(AppPaths.ProfilesDirectory);
         };
+        UpdateNotesLink.Click += (_, _) => OpenReleasePage();
         RepoLink.Click += (_, _) => Open(AppPaths.RepositoryUrl);
     }
 
@@ -73,6 +79,32 @@ public partial class SettingsWindow : Window
         DeviceList.ItemsSource = readings.Select(r => new DeviceRow(r, settings, update => Save(update))).ToArray();
         NoDevicesCard.Visibility = readings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SummaryText.Text = Strings.Summary(readings.Count, DateTime.Now);
+    }
+
+    internal void ShowUpdate(UpdateView update)
+    {
+        _update = update;
+        UpdateAvailableText.Visibility = update.Available is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateAvailableRun.Text = update.Available is { } version ? Strings.UpdateAvailable(version.ToString()) : "";
+        CheckNowButton.IsEnabled = update.Activity != UpdateActivity.Checking;
+        UpdateStatus.Text = update.Activity switch
+        {
+            UpdateActivity.Checking => Strings.CheckingForUpdates,
+            UpdateActivity.UpToDate => Strings.UpToDate,
+            UpdateActivity.CheckFailed => Strings.UpdateCheckFailed,
+            _ => "",
+        };
+        UpdateStatus.Visibility = UpdateStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    internal void BringUpdateIntoView() => UpdateRow.BringIntoView();
+
+    private void OpenReleasePage()
+    {
+        if (_update.Available is { } version)
+        {
+            Open(Release.PageUrl(version));
+        }
     }
 
     private void ApplyTexts()
@@ -101,6 +133,10 @@ public partial class SettingsWindow : Window
         StartupHint.Text = Strings.StartupHint;
         StartMenuLabel.Text = Strings.ShowInStartMenu;
         StartMenuHint.Text = Strings.StartMenuHint;
+        UpdateLabel.Text = Strings.CheckForUpdates;
+        UpdateHint.Text = Strings.CheckForUpdatesHint;
+        UpdateNotesRun.Text = Strings.NotesAndDownload;
+        CheckNowButton.Content = Strings.CheckNow;
         MissingTitle.Text = Strings.MissingDevice;
         MissingHint.Text = Strings.MissingDeviceHint;
         ExportHidButton.Content = Strings.ExportHid;
@@ -142,6 +178,7 @@ public partial class SettingsWindow : Window
 
         StartupSwitch.IsChecked = settings.StartWithWindows;
         StartMenuSwitch.IsChecked = StartMenuShortcut.Exists;
+        UpdateSwitch.IsChecked = settings.CheckForUpdates;
         ApplyAlertsState();
         _loading = false;
     }

@@ -54,6 +54,17 @@ internal static class Strings
     public static string ShowInStartMenu => T("Show in Start menu", "Mostrar no menu Iniciar");
     public static string StartMenuHint => T("Find BatteryBar in Windows search and pin it", "Encontrar o BatteryBar na pesquisa do Windows e fixá-lo");
 
+    public static string CheckForUpdates => T("Check for updates automatically", "Buscar atualizações automaticamente");
+    public static string CheckForUpdatesHint => T(
+        "Asks GitHub for the latest version once a day, sending only the app name and version",
+        "Consulta a versão mais recente no GitHub uma vez por dia, enviando apenas o nome e a versão do app");
+    public static string CheckNow => T("Check now", "Verificar agora");
+    public static string CheckingForUpdates => T("Checking...", "Verificando...");
+    public static string UpToDate => T("BatteryBar is up to date", "O BatteryBar está atualizado");
+    public static string UpdateCheckFailed => T("Could not check for updates. Try again later.", "Não foi possível buscar atualizações. Tente mais tarde.");
+    public static string UpdateAvailable(string version) => T($"Version {version} is available", $"A versão {version} está disponível");
+    public static string NotesAndDownload => T("Release notes and download", "Novidades e download");
+
     public static string WelcomeTitle => T("BatteryBar lives next to the clock", "O BatteryBar fica ao lado do relógio");
     public static string WelcomeHint => T(
         "Windows may hide its icons under the ^ arrow. Drag them to the taskbar to keep them visible, or turn them on in the taskbar settings. Open BatteryBar again to come back to this window.",

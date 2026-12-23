@@ -14,15 +14,19 @@ internal sealed class TrayController : IDisposable
     private readonly Icon _placeholderIcon;
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _summary = new() { Enabled = false };
+    private readonly ToolStripMenuItem _update = new() { Visible = false };
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? SettingsRequested;
+    public event EventHandler? UpdateRequested;
     public event EventHandler? ExitRequested;
 
     public TrayController()
     {
         _menu.Items.Add(_summary);
         _menu.Items.Add(new ToolStripSeparator());
+        _update.Click += (_, _) => UpdateRequested?.Invoke(this, EventArgs.Empty);
+        _menu.Items.Add(_update);
         _menu.Items.Add(Strings.RefreshNow, null, (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty));
         _menu.Items.Add(Strings.Settings, null, (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty));
         _menu.Items.Add(new ToolStripSeparator());
@@ -70,6 +74,12 @@ internal sealed class TrayController : IDisposable
         _summary.Text = readings.Count == 0
             ? Strings.NoDevices
             : string.Join("   ", readings.Select(r => $"{r.Name} {r.Percent}%"));
+    }
+
+    public void ShowUpdate(UpdateView update)
+    {
+        _update.Text = update.Available is { } version ? Strings.UpdateAvailable(version.ToString()) : "";
+        _update.Visible = update.Available is not null;
     }
 
     public void ShowAlert(LowBatteryAlert alert)
