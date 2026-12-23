@@ -11,7 +11,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <AssemblyName>BatteryBar</AssemblyName>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Product>BatteryBar</Product>
     <Description>Peripheral battery levels in the Windows taskbar.</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
