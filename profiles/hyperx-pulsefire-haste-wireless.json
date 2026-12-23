@@ -1,0 +1,26 @@
+// HyperX Pulsefire Haste Wireless (first version, PF002): 2.4 GHz receiver (03F0:028E) and USB cable (03F0:048E).
+// 64-byte reports without a report ID, so index 0 is the 00 Windows adds:
+// 00 51 -> 00 51 00 00 09 <level> <0 = discharging, 1 = charging, 2 = full> ...
+// 0x51 only reads the battery. While the mouse sleeps, it does not answer. The same protocol has write and
+// factory reset commands: never add them.
+// An owner confirmed that the mouse shows up through the receiver; level and charging state not yet compared with
+// the vendor software, cable not tested.
+// Protocol reference (MIT), checked by its author on a real mouse: github.com/okms/haste-control
+{
+  "name": "HyperX Pulsefire Haste Wireless",
+  "kind": "mouse",
+  "vendorId": "0x03F0",
+  "productIds": ["0x028E", "0x048E"],
+  "usagePage": "0xFF00",
+  "usage": "0x0001",
+  "request": { "type": "output", "data": "00 51" },
+  "response": {
+    "type": "input",
+    "match": "00 51 00 00",
+    "batteryOffset": 5,
+    "batteryMin": 1,
+    "statusOffset": 6,
+    "chargingStatus": ["01"],
+    "fullStatus": ["02"]
+  }
+}

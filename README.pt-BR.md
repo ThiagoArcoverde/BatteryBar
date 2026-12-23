@@ -78,7 +78,7 @@ Escolha o tamanho da porcentagem:
 | **Bluetooth** (qualquer marca) | Funciona se o Windows mostra a bateria do dispositivo |
 | **HID padrão** (qualquer marca) | Funciona se o dispositivo informa a bateria pelo padrão HID |
 | **MCHOSE**, **DELUX**, **Attack Shark** | Perfil incluído |
-| **Ajazz**, **Inphic** | Perfil incluído, em testes |
+| **Ajazz**, **Inphic**, mouse **HyperX** Pulsefire Haste Wireless | Perfil incluído, em testes |
 | **Logitech**, **Razer** | Experimental: ainda não testado em hardware |
 | **SteelSeries, HyperX, Corsair e outros headsets** | Pelo [HeadsetControl](https://github.com/Sapd/HeadsetControl), se estiver instalado |
 
