@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace BatteryBar.Core;
 
 public enum ThemePreference
@@ -5,6 +8,14 @@ public enum ThemePreference
     System,
     Light,
     Dark,
+}
+
+/// <summary>How much of the tray icon the percentage takes.</summary>
+public enum PercentageSize
+{
+    Small,
+    Large,
+    NumberOnly,
 }
 
 public sealed record DeviceSettings
@@ -35,6 +46,9 @@ public sealed record AppSettings
 
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 
+    [JsonConverter(typeof(PercentageSizeConverter))]
+    public PercentageSize PercentageSize { get; init; } = PercentageSize.Small;
+
     public bool StartWithWindows { get; init; }
 
     public IReadOnlyDictionary<string, DeviceSettings> Devices { get; init; } =
@@ -59,8 +73,32 @@ public sealed record AppSettings
     {
         DefaultThreshold = Math.Clamp(DefaultThreshold, MinThreshold, MaxThreshold),
         PollIntervalSeconds = Math.Max(PollIntervalSeconds, MinPollSeconds),
+        PercentageSize = Enum.IsDefined(PercentageSize) ? PercentageSize : PercentageSize.Small,
         Devices = Devices ?? new Dictionary<string, DeviceSettings>(),
     };
+}
+
+// A misspelled value in a hand-edited file must not fail the whole file and reset every other setting.
+internal sealed class PercentageSizeConverter : JsonConverter<PercentageSize>
+{
+    public override bool HandleNull => true;
+
+    public override PercentageSize Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                return Enum.TryParse<PercentageSize>(reader.GetString(), ignoreCase: true, out var named) ? named : default;
+            case JsonTokenType.Number:
+                return reader.TryGetInt32(out var number) ? (PercentageSize)number : default;
+            default:
+                reader.Skip();
+                return default;
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, PercentageSize value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
 }
 
 /// <summary>Port: persistence for <see cref="AppSettings"/>.</summary>

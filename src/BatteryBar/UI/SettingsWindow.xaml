@@ -291,6 +291,20 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE8E9;" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="PercentageSizeLabel" />
+                            <TextBlock x:Name="PercentageSizeHint" Style="{StaticResource Secondary}" />
+                        </StackPanel>
+                        <ComboBox x:Name="PercentageSizeCombo" Grid.Column="2" DisplayMemberPath="Label" MinWidth="150" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Style="{StaticResource Divider}" />
+                    <Grid Style="{StaticResource SettingRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource RowIcon}" Text="&#xE895;" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock x:Name="IntervalLabel" />

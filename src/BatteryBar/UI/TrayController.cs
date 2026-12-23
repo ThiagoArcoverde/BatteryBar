@@ -42,7 +42,7 @@ internal sealed class TrayController : IDisposable
         foreach (var reading in visible)
         {
             var level = BatteryLevels.Classify(reading.Percent, settings.ThresholdFor(reading.DeviceId));
-            var icon = TrayIconRenderer.Render(reading.Percent, level, reading.IsCharging == true, settings.KindFor(reading), light);
+            var icon = TrayIconRenderer.Render(reading.Percent, level, reading.IsCharging == true, settings.KindFor(reading), light, settings.PercentageSize);
             var tooltip = Truncate($"{reading.Name}: {reading.Percent}%{(reading.IsCharging == true ? $" ({Strings.Charging})" : "")}\n" +
                                    $"{Strings.Updated} {reading.ReadAt:HH:mm}");
 

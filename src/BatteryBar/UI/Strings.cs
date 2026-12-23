@@ -29,6 +29,10 @@ internal static class Strings
     public static string ThemeSystem => T("System", "Sistema");
     public static string ThemeLight => T("Light", "Claro");
     public static string ThemeDark => T("Dark", "Escuro");
+    public static string PercentageSizeLabel => T("Percentage size", "Tamanho da porcentagem");
+    public static string PercentageSizeSmall => T("Small", "Pequeno");
+    public static string PercentageSizeLarge => T("Large", "Grande");
+    public static string PercentageSizeNumberOnly => T("Number only", "Só o número");
     public static string General => T("General", "Geral");
     public static string RefreshEvery => T("Check every", "Verificar a cada");
     public static string StartWithWindows => T("Start with Windows", "Iniciar com o Windows");
@@ -43,6 +47,7 @@ internal static class Strings
     public static string DefaultThresholdLabel => T("Default limit", "Limite padrão");
     public static string DefaultThresholdHint => T("Used by peripherals without their own limit", "Usado pelos periféricos sem limite próprio");
     public static string ThemeHint => T("Colors of this window", "Cores desta janela");
+    public static string PercentageSizeHint => T("Digits on the taskbar icons", "Números nos ícones da barra");
     public static string RefreshHint => T("How often batteries are read", "Com que frequência as baterias são lidas");
     public static string StartupHint => T("Open BatteryBar when you sign in", "Abrir o BatteryBar ao entrar no Windows");
 

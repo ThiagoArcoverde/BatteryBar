@@ -59,5 +59,5 @@ The Start menu shortcut (`StartMenuShortcut`, `IShellLinkW`) is not a setting: t
 ## UI
 
 - `TrayController`: one `NotifyIcon` per device, a placeholder icon when none; balloon tips become Windows notifications.
-- `TrayIconRenderer`: draws the percentage at the current DPI's small-icon size (manifest is PerMonitorV2) and picks colors from the taskbar theme (`SystemUsesLightTheme`).
+- `TrayIconRenderer`: paints the device glyph and the percentage at the current DPI's small-icon size (manifest is PerMonitorV2) and picks colors from the taskbar theme (`SystemUsesLightTheme`). Where the digits go and how big they are, for each *Percentage size*, is computed by `PercentLayout` in Core.
 - `SettingsWindow`: WPF with the built-in Fluent theme (`ThemeMode`), saved on every change.
