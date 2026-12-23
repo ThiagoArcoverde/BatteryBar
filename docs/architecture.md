@@ -15,7 +15,8 @@ profiles/              built-in HID profiles, embedded in the executable
 - `LowBatteryAlerts`: alerts once when a device reaches its threshold, re-arms only after it climbs `RearmMargin` (5) points above it.
 - `AppSettings` / `ISettingsStore`: global threshold, per-device overrides, theme, poll interval, autostart.
 - `LaunchPolicy`: what a launch shows (nothing, the settings, or the settings with the first-run hint) and the format of the autostart command.
-- `UpdateChecker`: the once-a-day update check, with `IReleaseSource` and `IUpdateStateStore` as ports. See [updates.md](updates.md).
+- `UpdateChecker`: the once-a-day update check, with `IReleaseSource` and `IUpdateStateStore` as ports.
+- `ExecutableSwap`: replaces the running executable with a new version, or puts it back. See [updates.md](updates.md).
 - `HidBatteryProfile`: declarative vendor protocol (request bytes, response match, battery byte) and its decoding.
 - `HeadsetControlOutput`: parser for `headsetcontrol -b -o json`.
 
@@ -50,6 +51,7 @@ Everything uses P/Invoke into Windows DLLs: no NuGet packages and no WinRT proje
 |---|---|
 | Another instance is running | `SingleInstance` signals it to open or focus the settings window, then the new process exits. With `--background` it just exits |
 | `--background` (the *Start with Windows* entry) | Tray icons only |
+| `--updated <token>` (started by an update) | Tray icons only with `--background`, otherwise the settings window |
 | No settings file yet (first run) | Settings window with the hint on keeping the icon visible; the settings file is then created |
 | Any other launch | Settings window |
 
@@ -61,5 +63,5 @@ The Start menu shortcut (`StartMenuShortcut`, `IShellLinkW`) is not a setting: t
 
 - `TrayController`: one `NotifyIcon` per device, a placeholder icon when none; balloon tips become Windows notifications.
 - `TrayIconRenderer`: paints the device glyph and the percentage at the current DPI's small-icon size (manifest is PerMonitorV2) and picks colors from the taskbar theme (`SystemUsesLightTheme`). Where the digits go and how big they are, for each *Percentage size*, is computed by `PercentLayout` in Core.
-- `UpdateController`: runs the update checks and tells the tray menu and the settings window what to show.
+- `UpdateController`: runs the update checks and installs and tells the tray menu and the settings window what to show.
 - `SettingsWindow`: WPF with the built-in Fluent theme (`ThemeMode`), saved on every change.

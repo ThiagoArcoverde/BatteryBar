@@ -1,5 +1,6 @@
 using System.Globalization;
 using BatteryBar.Core;
+using BatteryBar.Core.Updates;
 
 namespace BatteryBar.UI;
 
@@ -63,6 +64,20 @@ internal static class Strings
     public static string UpToDate => T("BatteryBar is up to date", "O BatteryBar está atualizado");
     public static string UpdateCheckFailed => T("Could not check for updates. Try again later.", "Não foi possível buscar atualizações. Tente mais tarde.");
     public static string UpdateAvailable(string version) => T($"Version {version} is available", $"A versão {version} está disponível");
+    public static string Install => T("Install", "Instalar");
+    public static string ReleaseNotes => T("Release notes", "Novidades");
+    public static string Downloading(double progress) => T($"Downloading... {progress:P0}", $"Baixando... {progress:P0}");
+    public static string Installing => T("Restarting BatteryBar...", "Reiniciando o BatteryBar...");
+
+    public static string InstallFailed(UpdateFailure failure) => failure switch
+    {
+        UpdateFailure.Download => T("Could not download the update. Nothing was changed.", "Não foi possível baixar a atualização. Nada foi alterado."),
+        UpdateFailure.Verification => T("The downloaded file is damaged. Nothing was changed.", "O arquivo baixado está corrompido. Nada foi alterado."),
+        UpdateFailure.Replace => T("Could not replace the executable. Nothing was changed.", "Não foi possível substituir o executável. Nada foi alterado."),
+        UpdateFailure.Start => T("The new version did not start, so this one was kept.", "A nova versão não iniciou, então esta foi mantida."),
+        _ => T("Could not put the executable back. Download it again.", "Não foi possível restaurar o executável. Baixe-o novamente."),
+    };
+
     public static string NotesAndDownload => T("Release notes and download", "Novidades e download");
 
     public static string WelcomeTitle => T("BatteryBar lives next to the clock", "O BatteryBar fica ao lado do relógio");

@@ -29,10 +29,16 @@ public partial class App : Application
         base.OnStartup(e);
 
         var background = LaunchPolicy.IsBackground(e.Args);
-        _singleInstance = new SingleInstance();
+        var updateToken = LaunchPolicy.UpdateToken(e.Args);
+        _singleInstance = updateToken is null ? new SingleInstance() : await SingleInstance.TakeOverAsync();
         if (!_singleInstance.IsFirst)
         {
-            if (!background)
+            if (updateToken is { } pending)
+            {
+                // The user opened the new version by hand in between; the previous one is not needed any more.
+                UpdateHandoff.SignalStarted(pending);
+            }
+            else if (!background)
             {
                 _singleInstance.ActivateFirst();
             }
@@ -67,16 +73,22 @@ public partial class App : Application
             ShowSettings();
             _window?.BringUpdateIntoView();
         };
-        _tray.ExitRequested += (_, _) => Shutdown();
+        _tray.ExitRequested += (_, _) =>
+        {
+            // Leaving halfway through the swap would skip the way back. It ends by itself within about a minute.
+            if (_updates.View.Activity != UpdateActivity.Installing)
+            {
+                Shutdown();
+            }
+        };
 
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
+        var releases = new GitHubReleaseSource(AppPaths.Version?.ToString() ?? "dev");
         _updates = new UpdateController(
-            new UpdateChecker(
-                new GitHubReleaseSource(AppPaths.Version?.ToString() ?? "dev"),
-                new JsonUpdateStateStore(AppPaths.UpdateStateFile),
-                TimeProvider.System,
-                AppPaths.Version),
+            new UpdateChecker(releases, new JsonUpdateStateStore(AppPaths.UpdateStateFile), TimeProvider.System, AppPaths.Version),
+            new UpdateDownloader(releases),
+            new UpdateHandoff(() => _window is not null, ReleaseInstance, ReclaimInstanceAsync),
             _shutdown.Token);
         _updates.Changed += (_, _) =>
         {
@@ -90,11 +102,12 @@ public partial class App : Application
         {
             // The first automatic check comes one interval after the start, not while Windows is still signing in.
             _ = CheckForUpdatesIfDueAsync();
+            _updates.CleanUp();
             await RefreshAsync();
         };
         _timer.Start();
 
-        var view = LaunchPolicy.ViewFor(background, StartupRegistration.MigrateLegacyEntry(), firstRun);
+        var view = LaunchPolicy.ViewFor(background, StartupRegistration.MigrateLegacyEntry(), firstRun, updateToken is not null);
         if (view == LaunchView.Welcome)
         {
             // Creates the settings file, which marks the first run as done.
@@ -106,7 +119,11 @@ public partial class App : Application
             ShowSettings(welcome: view == LaunchView.Welcome);
         }
 
-        _singleInstance.Listen(() => Dispatcher.BeginInvoke(() => ShowSettings()));
+        Listen();
+        if (updateToken is { } token)
+        {
+            UpdateHandoff.SignalStarted(token);
+        }
 
         await RefreshAsync();
     }
@@ -151,6 +168,36 @@ public partial class App : Application
         }
     }
 
+    private void Listen() => _singleInstance!.Listen(() => Dispatcher.BeginInvoke(() => ShowSettings()));
+
+    private async Task InstallUpdateAsync()
+    {
+        if (await _updates.InstallAsync())
+        {
+            Shutdown();
+        }
+    }
+
+    private void ReleaseInstance()
+    {
+        _timer.Stop();
+        _singleInstance?.Dispose();
+    }
+
+    private async Task ReclaimInstanceAsync()
+    {
+        _singleInstance = await SingleInstance.TakeOverAsync();
+        if (!_singleInstance.IsFirst)
+        {
+            // The user started another copy in the meantime, and that one is running.
+            Shutdown();
+            return;
+        }
+
+        Listen();
+        _timer.Start();
+    }
+
     private Task CheckForUpdatesIfDueAsync() =>
         _settings.CheckForUpdates ? _updates.CheckIfDueAsync() : Task.CompletedTask;
 
@@ -159,7 +206,8 @@ public partial class App : Application
         if (_window is null)
         {
             _window = new SettingsWindow(
-                () => _settings, OnSettingsChanged, () => _ = RefreshAsync(), () => _ = _updates.CheckNowAsync(), welcome);
+                () => _settings, OnSettingsChanged, () => _ = RefreshAsync(), () => _ = _updates.CheckNowAsync(),
+                () => _ = InstallUpdateAsync(), welcome);
             _window.ShowUpdate(_updates.View);
             _window.Closed += (_, _) => _window = null;
             if (_readings is not null)
