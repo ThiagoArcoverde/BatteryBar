@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using BatteryBar.Core;
+using BatteryBar.Core.Updates;
 using BatteryBar.Infrastructure;
 using BatteryBar.Native;
 using BatteryBar.Providers;
@@ -17,6 +18,7 @@ public partial class App : Application
     private AppSettings _settings = new();
     private BatteryMonitor _monitor = null!;
     private ProfileHidBatteryProvider? _profileProvider;
+    private UpdateController _updates = null!;
     private TrayController? _tray;
     private SettingsWindow? _window;
     private IReadOnlyList<BatteryReading>? _readings;
@@ -60,12 +62,36 @@ public partial class App : Application
         _tray = new TrayController();
         _tray.RefreshRequested += async (_, _) => await RefreshAsync();
         _tray.SettingsRequested += (_, _) => ShowSettings();
+        _tray.UpdateRequested += (_, _) =>
+        {
+            ShowSettings();
+            _window?.BringUpdateIntoView();
+        };
         _tray.ExitRequested += (_, _) => Shutdown();
 
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
+        _updates = new UpdateController(
+            new UpdateChecker(
+                new GitHubReleaseSource(AppPaths.Version?.ToString() ?? "dev"),
+                new JsonUpdateStateStore(AppPaths.UpdateStateFile),
+                TimeProvider.System,
+                AppPaths.Version),
+            _shutdown.Token);
+        _updates.Changed += (_, _) =>
+        {
+            _tray.ShowUpdate(_updates.View);
+            _window?.ShowUpdate(_updates.View);
+        };
+        await _updates.LoadAsync();
+
         _timer.Interval = TimeSpan.FromSeconds(_settings.PollIntervalSeconds);
-        _timer.Tick += async (_, _) => await RefreshAsync();
+        _timer.Tick += async (_, _) =>
+        {
+            // The first automatic check comes one interval after the start, not while Windows is still signing in.
+            _ = CheckForUpdatesIfDueAsync();
+            await RefreshAsync();
+        };
         _timer.Start();
 
         var view = LaunchPolicy.ViewFor(background, StartupRegistration.MigrateLegacyEntry(), firstRun);
@@ -125,11 +151,16 @@ public partial class App : Application
         }
     }
 
+    private Task CheckForUpdatesIfDueAsync() =>
+        _settings.CheckForUpdates ? _updates.CheckIfDueAsync() : Task.CompletedTask;
+
     private void ShowSettings(bool welcome = false)
     {
         if (_window is null)
         {
-            _window = new SettingsWindow(() => _settings, OnSettingsChanged, () => _ = RefreshAsync(), welcome);
+            _window = new SettingsWindow(
+                () => _settings, OnSettingsChanged, () => _ = RefreshAsync(), () => _ = _updates.CheckNowAsync(), welcome);
+            _window.ShowUpdate(_updates.View);
             _window.Closed += (_, _) => _window = null;
             if (_readings is not null)
             {
@@ -165,6 +196,11 @@ public partial class App : Application
         if (previous.PollIntervalSeconds != _settings.PollIntervalSeconds)
         {
             _timer.Interval = TimeSpan.FromSeconds(_settings.PollIntervalSeconds);
+        }
+
+        if (!previous.CheckForUpdates && _settings.CheckForUpdates)
+        {
+            _ = CheckForUpdatesIfDueAsync();
         }
 
         _tray?.Update(_readings ?? [], _settings);

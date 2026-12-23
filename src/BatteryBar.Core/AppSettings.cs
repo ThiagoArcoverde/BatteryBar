@@ -51,6 +51,9 @@ public sealed record AppSettings
 
     public bool StartWithWindows { get; init; }
 
+    /// <summary>Off by default: BatteryBar makes no network request the user did not ask for.</summary>
+    public bool CheckForUpdates { get; init; }
+
     public IReadOnlyDictionary<string, DeviceSettings> Devices { get; init; } =
         new Dictionary<string, DeviceSettings>();
 
