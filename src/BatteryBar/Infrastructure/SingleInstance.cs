@@ -19,6 +19,23 @@ internal sealed class SingleInstance : IDisposable
 
     public bool IsFirst { get; }
 
+    /// <summary>
+    /// For the two ends of an update: a launch that is just finding out it is not the first one still counts as another
+    /// instance for a moment, so ask again before believing it.
+    /// </summary>
+    public static async Task<SingleInstance> TakeOverAsync()
+    {
+        var instance = new SingleInstance();
+        for (var attempt = 0; !instance.IsFirst && attempt < 10; attempt++)
+        {
+            instance.Dispose();
+            await Task.Delay(200);
+            instance = new SingleInstance();
+        }
+
+        return instance;
+    }
+
     /// <summary>Calls <paramref name="onActivated"/> on a pool thread whenever another launch asks for the window.</summary>
     public void Listen(Action onActivated) =>
         _registration = ThreadPool.RegisterWaitForSingleObject(

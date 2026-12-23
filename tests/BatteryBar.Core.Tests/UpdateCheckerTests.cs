@@ -147,6 +147,13 @@ public class UpdateCheckerTests
             cancellationToken.ThrowIfCancellationRequested();
             return Fails ? throw new ReleaseSourceException("offline") : Task.FromResult(Latest);
         }
+
+        public Task<Release?> GetAsync(ReleaseVersion version, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task DownloadAsync(
+            string url, Stream destination, long maxBytes, IProgress<double>? progress, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class MemoryStore : IUpdateStateStore

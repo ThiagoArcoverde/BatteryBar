@@ -28,7 +28,8 @@ public partial class SettingsWindow : Window
     private bool _loading;
 
     internal SettingsWindow(
-        Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, Action checkForUpdates, bool welcome)
+        Func<AppSettings> getSettings, Action<AppSettings> saveSettings, Action refresh, Action checkForUpdates,
+        Action installUpdate, bool welcome)
     {
         _getSettings = getSettings;
         _saveSettings = saveSettings;
@@ -58,6 +59,7 @@ public partial class SettingsWindow : Window
         StartMenuSwitch.Click += (_, _) => ApplyStartMenu();
         UpdateSwitch.Click += (_, _) => Save(s => s with { CheckForUpdates = UpdateSwitch.IsChecked == true });
         CheckNowButton.Click += (_, _) => checkForUpdates();
+        InstallButton.Click += (_, _) => installUpdate();
         TaskbarSettingsButton.Click += (_, _) => Open("ms-settings:taskbar");
 
         RefreshButton.Click += (_, _) => refresh();
@@ -86,12 +88,19 @@ public partial class SettingsWindow : Window
         _update = update;
         UpdateAvailableText.Visibility = update.Available is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateAvailableRun.Text = update.Available is { } version ? Strings.UpdateAvailable(version.ToString()) : "";
-        CheckNowButton.IsEnabled = update.Activity != UpdateActivity.Checking;
+        UpdateNotesRun.Text = update.CanInstall ? Strings.ReleaseNotes : Strings.NotesAndDownload;
+        InstallButton.Visibility = update.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+        InstallButton.IsEnabled = CheckNowButton.IsEnabled = !update.IsBusy;
+        // Once the new version starts, it is the one that owns the settings.
+        IsEnabled = update.Activity != UpdateActivity.Installing;
         UpdateStatus.Text = update.Activity switch
         {
             UpdateActivity.Checking => Strings.CheckingForUpdates,
             UpdateActivity.UpToDate => Strings.UpToDate,
             UpdateActivity.CheckFailed => Strings.UpdateCheckFailed,
+            UpdateActivity.Downloading => Strings.Downloading(update.Progress),
+            UpdateActivity.Installing => Strings.Installing,
+            UpdateActivity.InstallFailed => Strings.InstallFailed(update.Failure),
             _ => "",
         };
         UpdateStatus.Visibility = UpdateStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -135,8 +144,8 @@ public partial class SettingsWindow : Window
         StartMenuHint.Text = Strings.StartMenuHint;
         UpdateLabel.Text = Strings.CheckForUpdates;
         UpdateHint.Text = Strings.CheckForUpdatesHint;
-        UpdateNotesRun.Text = Strings.NotesAndDownload;
         CheckNowButton.Content = Strings.CheckNow;
+        InstallButton.Content = Strings.Install;
         MissingTitle.Text = Strings.MissingDevice;
         MissingHint.Text = Strings.MissingDeviceHint;
         ExportHidButton.Content = Strings.ExportHid;

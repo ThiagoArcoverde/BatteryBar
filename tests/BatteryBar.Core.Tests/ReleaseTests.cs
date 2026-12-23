@@ -12,6 +12,17 @@ public class ReleaseTests
         Assert.Equal(new ReleaseVersion(0, 5, 0), release?.Version);
     }
 
+    [Fact]
+    public void Reads_the_assets_and_skips_incomplete_ones()
+    {
+        var release = Release.Parse(
+            """{"tag_name":"v0.5.0","assets":[null,{},{"name":"a.zip"},{"name":"b.zip","browser_download_url":"https://x/b.zip"}]}""");
+
+        Assert.Equal([new ReleaseAsset("b.zip", "https://x/b.zip")], release!.Assets);
+        Assert.Empty(Release.Parse("""{"tag_name":"v0.5.0","assets":null}""")!.Assets);
+        Assert.Throws<FormatException>(() => Release.Parse("""{"tag_name":"v0.5.0","assets":"none"}"""));
+    }
+
     [Theory]
     [InlineData("""{"tag_name":"v0.5.0","draft":true}""")]
     [InlineData("""{"tag_name":"v0.5.0-rc.1","prerelease":true}""")]

@@ -14,6 +14,12 @@ public static class LaunchPolicy
 {
     public const string BackgroundArgument = "--background";
 
+    /// <summary>
+    /// Passed by the version that installed this one, followed by a token. Part of the update handshake
+    /// (docs/updates.md): versions already published use it, so it cannot change.
+    /// </summary>
+    public const string UpdatedArgument = "--updated";
+
     public static bool IsBackground(IEnumerable<string> arguments) =>
         arguments.Contains(BackgroundArgument, StringComparer.OrdinalIgnoreCase);
 
@@ -21,14 +27,26 @@ public static class LaunchPolicy
     /// The autostart entry still has no <see cref="BackgroundArgument"/>, so this launch may be Windows signing in:
     /// it stays silent once, until the entry is migrated.
     /// </param>
-    public static LaunchView ViewFor(bool background, bool legacyStartup, bool firstRun)
+    /// <param name="updated">Started by an update: only <paramref name="background"/> says whether the window was open.</param>
+    public static LaunchView ViewFor(bool background, bool legacyStartup, bool firstRun, bool updated)
     {
-        if (background || legacyStartup)
+        if (background || (legacyStartup && !updated))
         {
             return LaunchView.None;
         }
 
-        return firstRun ? LaunchView.Welcome : LaunchView.Settings;
+        return firstRun && !updated ? LaunchView.Welcome : LaunchView.Settings;
+    }
+
+    /// <param name="settingsOpen">The settings window was open, so the new version opens it again.</param>
+    public static string UpdateArguments(Guid token, bool settingsOpen) =>
+        $"{UpdatedArgument} {token:N}{(settingsOpen ? "" : $" {BackgroundArgument}")}";
+
+    /// <summary>The token after <see cref="UpdatedArgument"/>, or null when this launch is not an update.</summary>
+    public static Guid? UpdateToken(IReadOnlyList<string> arguments)
+    {
+        var index = arguments.TakeWhile(a => !a.Equals(UpdatedArgument, StringComparison.OrdinalIgnoreCase)).Count();
+        return index + 1 < arguments.Count && Guid.TryParseExact(arguments[index + 1], "N", out var token) ? token : null;
     }
 
     public static string StartupCommand(string executable) => $"\"{executable}\" {BackgroundArgument}";

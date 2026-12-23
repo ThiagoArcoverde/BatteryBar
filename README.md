@@ -29,9 +29,9 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 - **Low battery alerts.** Set one threshold for all devices or a threshold per device, and turn alerts off for everything with a single switch. Each discharge alerts once, so a level hovering around the limit does not spam you.
 - **Many sources.** BatteryBar reads Bluetooth, standard HID and vendor protocols (Logitech, Razer, plus JSON profiles for other 2.4 GHz dongles).
 - **Modern settings window.** Fluent design in light and dark themes, following Windows or forced.
-- **Lightweight.** The executable is about 0.3 MB, there are no dependencies beyond .NET, and you choose the polling interval (30 s to 5 min). Devices that push their battery level update the tray immediately.
+- **Lightweight.** The executable is about 0.4 MB, there are no dependencies beyond .NET, and you choose the polling interval (30 s to 5 min). Devices that push their battery level update the tray immediately.
 - **Starts with Windows** and shows up in the **Start menu** if you want it to, per user, with no admin rights.
-- **Update check, if you want it.** BatteryBar can ask GitHub once a day whether there is a new version. It is off until you turn it on.
+- **Updates, if you want them.** BatteryBar can ask GitHub once a day whether there is a new version, and installs it with one click. The daily check is off until you turn it on.
 - **English and Portuguese** UI, following the Windows language.
 
 ## Supported devices
@@ -71,7 +71,9 @@ BatteryBar puts one small icon per peripheral in the notification area. Each ico
 
 If you move the folder later, turn both options off and on again so they point to the new place.
 
-**Updating:** *Check now* in the settings tells you whether there is a new version and links to its release. Turn on *Check for updates automatically* to have BatteryBar look once a day. To update, exit BatteryBar, replace `BatteryBar.exe` with the one from the new zip and start it again. Your settings are kept.
+**Updating:** *Check now* in the settings tells you whether there is a new version, and *Install* downloads it, checks it against `SHA256SUMS.txt`, replaces `BatteryBar.exe` and restarts it. If the new version does not start, the current one is put back. Turn on *Check for updates automatically* to have BatteryBar look once a day; it never installs anything by itself.
+
+When BatteryBar cannot write to its own folder, the settings link to the release instead. To update by hand, exit BatteryBar, replace `BatteryBar.exe` with the one from the new zip and start it again. Either way your settings, *Start with Windows* and the Start menu shortcut are kept.
 
 **Uninstall:** turn off *Start with Windows* and *Show in Start menu*, exit BatteryBar from its tray menu and delete its folder and `%APPDATA%\BatteryBar`.
 
@@ -85,7 +87,7 @@ If you move the folder later, turn both options off and on again so they point t
   - choose for each device whether it shows in the taskbar, whether it alerts, its own threshold and its type (icon);
   - turn all alerts on or off and set the default threshold;
   - pick the theme, the percentage size on the tray icons (*Small*, *Large* or *Number only*), the polling interval, whether BatteryBar starts with Windows and whether it shows in the Start menu;
-  - check for a new version, now or automatically once a day.
+  - check for a new version, now or automatically once a day, and install it.
 
 | File | What it holds |
 |---|---|
@@ -145,9 +147,10 @@ More: [docs/architecture.md](docs/architecture.md) · [docs/updates.md](docs/upd
 
 BatteryBar reads your devices locally. It has no telemetry and no account, and it stores only its settings and the state of the update check in `%APPDATA%\BatteryBar`.
 
-As installed, it makes no network request on its own. It contacts GitHub, and only GitHub, in two cases:
+As installed, it makes no network request on its own. It contacts GitHub, and only GitHub, in three cases:
 
 - when you click *Check now*;
+- when you click *Install*, to download the new version;
 - at most once a day, if you turn on *Check for updates automatically* (off by default).
 
 Those requests carry only the app name and version. GitHub sees your IP address, as with any request. Details: [docs/updates.md](docs/updates.md).
