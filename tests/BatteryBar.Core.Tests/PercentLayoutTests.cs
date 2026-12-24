@@ -28,10 +28,12 @@ public class PercentLayoutTests
             var layout = PercentLayout.Create(iconSize, percent, option);
 
             Assert.NotEmpty(layout.Digits);
-            Assert.All(layout.Digits, p => Assert.True(
+            Assert.All(layout.Digits.Concat(layout.Outline), p => Assert.True(
                 p.X >= 0 && p.Y >= 0 && p.X < iconSize && p.Y < iconSize, $"{percent} leaves the icon at {p}"));
-            // Overlapping digits would be the other way to lose part of one.
+            // Overlapping digits or outline pixels would obscure the shape.
             Assert.Equal(layout.Digits.Count, layout.Digits.Distinct().Count());
+            Assert.Equal(layout.Outline.Count, layout.Outline.Distinct().Count());
+            Assert.Empty(layout.Outline.Intersect(layout.Digits));
         }
     }
 
@@ -52,6 +54,39 @@ public class PercentLayoutTests
             var numberOnly = Height(PercentLayout.Create(iconSize, percent, PercentageSize.NumberOnly));
 
             Assert.True(small < large && large < numberOnly, $"{percent}: {small}, {large}, {numberOnly}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(SizesAndOptions))]
+    public void Black_outline_surrounds_digits_without_clipping(int iconSize, PercentageSize option)
+    {
+        foreach (var percent in new int?[] { 0, 4, 42, 99, 100, null })
+        {
+            var layout = PercentLayout.Create(iconSize, percent, option);
+            var digits = layout.Digits.ToHashSet();
+            var outline = layout.Outline.ToHashSet();
+
+            Assert.NotEmpty(outline);
+            Assert.Empty(digits.Intersect(outline));
+
+            foreach (var pixel in digits)
+            for (var y = -1; y <= 1; y++)
+            for (var x = -1; x <= 1; x++)
+            {
+                if (x == 0 && y == 0)
+                {
+                    continue;
+                }
+
+                var neighbor = new Point(pixel.X + x, pixel.Y + y);
+                if (neighbor.X >= 0 && neighbor.Y >= 0
+                    && neighbor.X < iconSize && neighbor.Y < iconSize
+                    && !digits.Contains(neighbor))
+                {
+                    Assert.Contains(neighbor, outline);
+                }
+            }
         }
     }
 
@@ -89,7 +124,7 @@ public class PercentLayoutTests
         for (var y = 0; y < 5 * scale; y++)
         for (var x = 0; x < 7 * scale; x++)
         {
-            var point = new Point(iconSize - 7 * scale + x, iconSize - 5 * scale + y);
+            var point = new Point(iconSize - 7 * scale - 1 + x, iconSize - 5 * scale - 1 + y);
             Assert.Equal(expected[y / scale][x / scale] == '1', pixels.Contains(point));
         }
 
