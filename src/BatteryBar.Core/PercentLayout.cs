@@ -7,6 +7,7 @@ namespace BatteryBar.Core;
 /// <param name="Digits">Pixels to paint with the level color.</param>
 public sealed record PercentLayout(
     IReadOnlyList<Point> Digits,
+    IReadOnlyList<Point> Outline,
     bool ShowGlyph)
 {
     /// <summary>
@@ -29,14 +30,16 @@ public sealed record PercentLayout(
             font = FontFor(iconSize, percentageSize);
         }
 
-        var digits = Fit(font, text, iconSize, spacing);
+        // Keep one pixel free on every side for the black outline.
+        var availableSize = iconSize - 2;
+        var digits = Fit(font, text, availableSize, spacing);
 
         var height = digits[0].GetLength(1);
         var width = digits.Sum(d => d.GetLength(0)) + spacing * (digits.Length - 1);
         var numberOnly = percentageSize == PercentageSize.NumberOnly;
         var origin = numberOnly
-            ? new Point((iconSize - width) / 2, (iconSize - height) / 2)
-            : new Point(iconSize - width, iconSize - height);
+            ? new Point(1 + (availableSize - width) / 2, 1 + (availableSize - height) / 2)
+            : new Point(iconSize - width - 1, iconSize - height - 1);
 
         var pixels = new List<Point>();
         var left = origin.X;
@@ -54,7 +57,34 @@ public sealed record PercentLayout(
             left += digit.GetLength(0) + spacing;
         }
 
-        return new PercentLayout(pixels, !numberOnly);
+        return new PercentLayout(pixels, BuildOutline(pixels, iconSize), !numberOnly);
+    }
+
+    /// <summary>Builds an eight-neighbor black outline around the digit pixels.</summary>
+    private static IReadOnlyList<Point> BuildOutline(IReadOnlyCollection<Point> digits, int iconSize)
+    {
+        var digitPixels = digits.ToHashSet();
+        var outline = new HashSet<Point>();
+
+        foreach (var pixel in digits)
+        for (var y = -1; y <= 1; y++)
+        for (var x = -1; x <= 1; x++)
+        {
+            if (x == 0 && y == 0)
+            {
+                continue;
+            }
+
+            var neighbor = new Point(pixel.X + x, pixel.Y + y);
+            if (neighbor.X >= 0 && neighbor.Y >= 0
+                && neighbor.X < iconSize && neighbor.Y < iconSize
+                && !digitPixels.Contains(neighbor))
+            {
+                outline.Add(neighbor);
+            }
+        }
+
+        return outline.ToArray();
     }
 
     private static DigitFont FontFor(int iconSize, PercentageSize percentageSize)

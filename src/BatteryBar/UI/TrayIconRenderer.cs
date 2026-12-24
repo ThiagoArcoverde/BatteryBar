@@ -122,6 +122,11 @@ internal static class TrayIconRenderer
     /// <summary>Pixel digits, not text: at tray sizes a vector font is an unreadable smudge.</summary>
     private static void DrawBadge(Bitmap bitmap, PercentLayout layout, Color color)
     {
+        foreach (var pixel in layout.Outline)
+        {
+            bitmap.SetPixel(pixel.X, pixel.Y, Color.Black);
+        }
+
         foreach (var pixel in layout.Digits)
         {
             bitmap.SetPixel(pixel.X, pixel.Y, color);
