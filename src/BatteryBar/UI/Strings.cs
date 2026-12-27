@@ -35,6 +35,12 @@ internal static class Strings
     public static string PercentageSizeSmall => T("Small", "Pequeno");
     public static string PercentageSizeLarge => T("Large", "Grande");
     public static string PercentageSizeNumberOnly => T("Number only", "Só o número");
+    public static string OutlineLabel => T("Number outline", "Contorno do número");
+    public static string OutlineHint => T("Black border around the digits", "Borda preta em volta dos números");
+    public static string OutlineNone => T("None", "Sem contorno");
+    public static string OutlineThin => T("Thin", "Fino");
+    public static string OutlineNormal => T("Normal", "Normal");
+    public static string OutlineThick => T("Thick", "Grosso");
     public static string General => T("General", "Geral");
     public static string RefreshEvery => T("Check every", "Verificar a cada");
     public static string StartWithWindows => T("Start with Windows", "Iniciar com o Windows");
@@ -64,6 +70,8 @@ internal static class Strings
     public static string CheckingForUpdates => T("Checking...", "Verificando...");
     public static string UpToDate => T("BatteryBar is up to date", "O BatteryBar está atualizado");
     public static string UpdateCheckFailed => T("Could not check for updates. Try again later.", "Não foi possível buscar atualizações. Tente mais tarde.");
+    public static string UpdatedTitle => T("BatteryBar was updated", "O BatteryBar foi atualizado");
+    public static string UpdatedText(string version) => T($"You are now on version {version}.", $"Agora você está na versão {version}.");
     public static string UpdateAvailable(string version) => T($"Version {version} is available", $"A versão {version} está disponível");
     public static string Install => T("Install", "Instalar");
     public static string ReleaseNotes => T("Release notes", "Novidades");

@@ -58,14 +58,14 @@ internal static class TrayIconRenderer
 
     /// <summary>Returns an icon the caller owns; dispose it with <see cref="Release"/>.</summary>
     public static Icon Render(int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar,
-        PercentageSize percentageSize = PercentageSize.Small)
+        PercentageSize percentageSize = PercentageSize.Small, OutlineStrength outlineStrength = OutlineStrength.None)
     {
-        using var bitmap = RenderBitmap(System.Windows.Forms.SystemInformation.SmallIconSize.Width, percent, level, charging, kind, lightTaskbar, percentageSize);
+        using var bitmap = RenderBitmap(System.Windows.Forms.SystemInformation.SmallIconSize.Width, percent, level, charging, kind, lightTaskbar, percentageSize, outlineStrength);
         return Icon.FromHandle(bitmap.GetHicon());
     }
 
     internal static Bitmap RenderBitmap(int size, int? percent, BatteryLevel level, bool charging, DeviceKind kind, bool lightTaskbar,
-        PercentageSize percentageSize = PercentageSize.Small)
+        PercentageSize percentageSize = PercentageSize.Small, OutlineStrength outlineStrength = OutlineStrength.None)
     {
         var foreground = lightTaskbar ? Color.FromArgb(0x1F, 0x1F, 0x1F) : Color.White;
         var accent = charging ? Charging : level switch
@@ -79,7 +79,7 @@ internal static class TrayIconRenderer
         using var g = Graphics.FromImage(bitmap);
         g.Clear(Color.Transparent);
 
-        var layout = PercentLayout.Create(size, percent, percentageSize);
+        var layout = PercentLayout.Create(size, percent, percentageSize, outlineStrength);
         if (layout.ShowGlyph && IconFont.Value is { } iconFont)
         {
             // Drawn as hinted text, like the system's own tray glyphs: a path fill puts the thin strokes
@@ -94,6 +94,13 @@ internal static class TrayIconRenderer
             g.DrawString(Glyph(kind), font, brush, 0, 0, StringFormat.GenericTypographic);
             g.Flush();
             Embolden(bitmap, foreground);
+        }
+
+        // Blended, not set: a translucent outline has to darken the glyph, not replace it.
+        using var outline = new SolidBrush(Color.FromArgb((int)Math.Round(255 * layout.OutlineOpacity), Color.Black));
+        foreach (var pixel in layout.Outline)
+        {
+            g.FillRectangle(outline, pixel.X, pixel.Y, 1, 1);
         }
 
         g.Flush();

@@ -5,8 +5,12 @@ namespace BatteryBar.Core;
 
 /// <summary>Where the percentage goes in a square tray icon, in whole pixels.</summary>
 /// <param name="Digits">Pixels to paint with the level color.</param>
+/// <param name="Outline">Pixels to paint black around the digits.</param>
+/// <param name="OutlineOpacity">From 0 to 1; below 1 it stands for an outline thinner than one pixel.</param>
 public sealed record PercentLayout(
     IReadOnlyList<Point> Digits,
+    IReadOnlyList<Point> Outline,
+    double OutlineOpacity,
     bool ShowGlyph)
 {
     /// <summary>
@@ -14,9 +18,11 @@ public sealed record PercentLayout(
     /// A null percentage is the placeholder's "?", which looks the same whatever the setting: a lone enlarged "?"
     /// would not say what the icon is.
     /// </summary>
-    public static PercentLayout Create(int iconSize, int? percent, PercentageSize percentageSize)
+    public static PercentLayout Create(int iconSize, int? percent, PercentageSize percentageSize,
+        OutlineStrength outlineStrength = OutlineStrength.None)
     {
         var spacing = Math.Max(1, iconSize / 16);
+        var (thickness, opacity) = OutlineFor(iconSize, percent is null ? OutlineStrength.None : outlineStrength);
         var text = percent?.ToString(CultureInfo.InvariantCulture) ?? "?";
         DigitFont font;
         if (percent is null)
@@ -26,7 +32,7 @@ public sealed record PercentLayout(
         }
         else
         {
-            font = FontFor(iconSize, percentageSize);
+            font = FontFor(iconSize, percentageSize, thickness);
         }
 
         var digits = Fit(font, text, iconSize, spacing);
@@ -36,7 +42,10 @@ public sealed record PercentLayout(
         var numberOnly = percentageSize == PercentageSize.NumberOnly;
         var origin = numberOnly
             ? new Point((iconSize - width) / 2, (iconSize - height) / 2)
-            : new Point(iconSize - width, iconSize - height);
+            // Off the corner by the outline, or by what is left when "100" is too wide for it.
+            : new Point(
+                iconSize - width - Math.Min(thickness, (iconSize - width) / 2),
+                iconSize - height - thickness);
 
         var pixels = new List<Point>();
         var left = origin.X;
@@ -54,10 +63,38 @@ public sealed record PercentLayout(
             left += digit.GetLength(0) + spacing;
         }
 
-        return new PercentLayout(pixels, !numberOnly);
+        var outline = thickness > 0 ? OutlineOf(pixels, iconSize, thickness) : [];
+        return new PercentLayout(pixels, outline, opacity, !numberOnly);
     }
 
-    private static DigitFont FontFor(int iconSize, PercentageSize percentageSize)
+    private static (int Thickness, double Opacity) OutlineFor(int iconSize, OutlineStrength strength)
+    {
+        var normal = Math.Max(1, iconSize / 16);
+        return strength switch
+        {
+            OutlineStrength.None => (0, 0),
+            // Half a pixel does not exist: the closest thing is a whole one, half transparent.
+            OutlineStrength.Thin => normal == 1 ? (1, 0.5) : (normal / 2, 1),
+            OutlineStrength.Thick => (2 * normal, 1),
+            _ => (normal, 1),
+        };
+    }
+
+    private static Point[] OutlineOf(List<Point> digits, int iconSize, int thickness)
+    {
+        var outline = new HashSet<Point>();
+        foreach (var pixel in digits)
+        for (var y = Math.Max(0, pixel.Y - thickness); y <= Math.Min(iconSize - 1, pixel.Y + thickness); y++)
+        for (var x = Math.Max(0, pixel.X - thickness); x <= Math.Min(iconSize - 1, pixel.X + thickness); x++)
+        {
+            outline.Add(new Point(x, y));
+        }
+
+        outline.ExceptWith(digits);
+        return [.. outline];
+    }
+
+    private static DigitFont FontFor(int iconSize, PercentageSize percentageSize, int outlineThickness)
     {
         switch (percentageSize)
         {
@@ -72,7 +109,9 @@ public sealed record PercentLayout(
             case PercentageSize.NumberOnly:
             {
                 var stroke = Math.Max(1, iconSize / 8);
-                var width = (iconSize - Math.Max(1, iconSize / 16)) / 2;
+                // Two digits leave room for the outline on both sides. "100" does not (see Fit): it takes the whole
+                // width and loses the outline at the icon's edges, because thinner zeros would be harder to read.
+                var width = (iconSize - 2 * outlineThickness - Math.Max(1, iconSize / 16)) / 2;
                 return new DigitFont(width, Symmetric(iconSize * 3 / 4, stroke), stroke, Rounded: true);
             }
 
@@ -131,8 +170,10 @@ internal readonly record struct DigitFont(int Width, int Height, int Stroke, boo
         if (character == '1')
         {
             Fill(center, 0, Stroke, Height);
-            Fill(center - Stroke, Stroke, Stroke, Stroke);
-            Fill(center - Stroke, bottom, 3 * Stroke, Stroke);
+            // A narrow cell has no room for the whole flag and base.
+            var left = Math.Max(0, center - Stroke);
+            Fill(left, Stroke, center - left, Stroke);
+            Fill(left, bottom, Math.Min(3 * Stroke, Width - left), Stroke);
             return cell;
         }
 
