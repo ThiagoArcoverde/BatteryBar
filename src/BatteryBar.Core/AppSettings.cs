@@ -18,6 +18,15 @@ public enum PercentageSize
     NumberOnly,
 }
 
+/// <summary>How heavy the outline around the percentage is.</summary>
+public enum OutlineStrength
+{
+    None,
+    Thin,
+    Normal,
+    Thick,
+}
+
 public sealed record DeviceSettings
 {
     /// <summary>Overrides <see cref="AppSettings.DefaultThreshold"/> when set.</summary>
@@ -46,8 +55,19 @@ public sealed record AppSettings
 
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 
-    [JsonConverter(typeof(PercentageSizeConverter))]
+    [JsonConverter(typeof(TolerantEnumConverter<PercentageSize>))]
     public PercentageSize PercentageSize { get; init; } = PercentageSize.Small;
+
+    [JsonConverter(typeof(TolerantEnumConverter<OutlineStrength>))]
+    public OutlineStrength? OutlineStrength { get; init; }
+
+    /// <summary>
+    /// The user's choice for every size. Until there is one, only Number only is outlined: in the other sizes the
+    /// outline hides part of the device glyph, so it has to be asked for.
+    /// </summary>
+    [JsonIgnore]
+    public OutlineStrength EffectiveOutline =>
+        OutlineStrength ?? (PercentageSize == PercentageSize.NumberOnly ? Core.OutlineStrength.Normal : Core.OutlineStrength.None);
 
     public bool StartWithWindows { get; init; }
 
@@ -77,30 +97,31 @@ public sealed record AppSettings
         DefaultThreshold = Math.Clamp(DefaultThreshold, MinThreshold, MaxThreshold),
         PollIntervalSeconds = Math.Max(PollIntervalSeconds, MinPollSeconds),
         PercentageSize = Enum.IsDefined(PercentageSize) ? PercentageSize : PercentageSize.Small,
+        OutlineStrength = OutlineStrength is { } outline && !Enum.IsDefined(outline) ? Core.OutlineStrength.None : OutlineStrength,
         Devices = Devices ?? new Dictionary<string, DeviceSettings>(),
     };
 }
 
 // A misspelled value in a hand-edited file must not fail the whole file and reset every other setting.
-internal sealed class PercentageSizeConverter : JsonConverter<PercentageSize>
+internal sealed class TolerantEnumConverter<T> : JsonConverter<T> where T : struct, Enum
 {
     public override bool HandleNull => true;
 
-    public override PercentageSize Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         switch (reader.TokenType)
         {
             case JsonTokenType.String:
-                return Enum.TryParse<PercentageSize>(reader.GetString(), ignoreCase: true, out var named) ? named : default;
+                return Enum.TryParse<T>(reader.GetString(), ignoreCase: true, out var named) ? named : default;
             case JsonTokenType.Number:
-                return reader.TryGetInt32(out var number) ? (PercentageSize)number : default;
+                return reader.TryGetInt32(out var number) ? (T)Enum.ToObject(typeof(T), number) : default;
             default:
                 reader.Skip();
                 return default;
         }
     }
 
-    public override void Write(Utf8JsonWriter writer, PercentageSize value, JsonSerializerOptions options) =>
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
         writer.WriteStringValue(value.ToString());
 }
 

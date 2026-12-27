@@ -68,6 +68,8 @@ So a future version must keep accepting `--updated <token>` and `--background`, 
 
 If the user opens the new version by hand between steps 2 and 3, the process started with `--updated` finds it running, sets the event for it and exits.
 
+After its first reading, a version started with `--updated` shows a notification with its version number. Replacing the executable by hand shows none.
+
 ## Code
 
 | Piece | Where |

@@ -110,7 +110,7 @@ Get-FileHash .\BatteryBar-win-x64.zip -Algorithm SHA256
 | Hide a device, or change its icon or alert limit | *Settings → Peripherals* |
 | Change the default limit, or turn all alerts off | *Settings → Alerts* |
 | Add a device, or remove a profile you added | *Settings → Missing a device?* |
-| Change the theme, the percentage size or the polling interval | *Settings → General* |
+| Change the theme, the percentage size, the number outline or the polling interval | *Settings → General* |
 
 <details>
 <summary><b>Where BatteryBar keeps its files</b></summary>

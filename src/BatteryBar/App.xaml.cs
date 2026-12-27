@@ -133,6 +133,11 @@ public partial class App : Application
         }
 
         await RefreshAsync();
+        if (updateToken is not null && AppPaths.Version is { } version)
+        {
+            // Only now: the first refresh hides the placeholder icon, and a notification goes away with its icon.
+            _tray?.ShowUpdated(version);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

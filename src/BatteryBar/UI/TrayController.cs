@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using BatteryBar.Core;
+using BatteryBar.Core.Updates;
 
 namespace BatteryBar.UI;
 
@@ -46,7 +47,8 @@ internal sealed class TrayController : IDisposable
         foreach (var reading in visible)
         {
             var level = BatteryLevels.Classify(reading.Percent, settings.ThresholdFor(reading.DeviceId));
-            var icon = TrayIconRenderer.Render(reading.Percent, level, reading.IsCharging == true, settings.KindFor(reading), light, settings.PercentageSize);
+            var icon = TrayIconRenderer.Render(reading.Percent, level, reading.IsCharging == true, settings.KindFor(reading), light,
+                settings.PercentageSize, settings.EffectiveOutline);
             var tooltip = Truncate($"{reading.Name}: {reading.Percent}%{(reading.IsCharging == true ? $" ({Strings.Charging})" : "")}\n" +
                                    $"{Strings.Updated} {reading.ReadAt:HH:mm}");
 
@@ -89,6 +91,12 @@ internal sealed class TrayController : IDisposable
         tray.Visible = true;
         tray.ShowBalloonTip(10_000, Strings.LowBatteryTitle,
             Strings.LowBatteryText(alert.Reading.Name, alert.Reading.Percent), ToolTipIcon.Warning);
+    }
+
+    public void ShowUpdated(ReleaseVersion version)
+    {
+        var tray = _deviceIcons.Count > 0 ? _deviceIcons.Values.First().Tray : _placeholder;
+        tray.ShowBalloonTip(10_000, Strings.UpdatedTitle, Strings.UpdatedText(version.ToString()), ToolTipIcon.Info);
     }
 
     public void ApplyMenuTheme()

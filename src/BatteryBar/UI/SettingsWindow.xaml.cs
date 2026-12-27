@@ -56,7 +56,12 @@ public partial class SettingsWindow : Window
         ThemeCombo.SelectionChanged += (_, _) =>
             Save(s => s with { Theme = ((Option<ThemePreference>)ThemeCombo.SelectedItem).Value });
         PercentageSizeCombo.SelectionChanged += (_, _) =>
+        {
             Save(s => s with { PercentageSize = ((Option<PercentageSize>)PercentageSizeCombo.SelectedItem).Value });
+            ShowOutline();
+        };
+        OutlineCombo.SelectionChanged += (_, _) =>
+            Save(s => s with { OutlineStrength = ((Option<OutlineStrength>)OutlineCombo.SelectedItem).Value });
         IntervalCombo.SelectionChanged += (_, _) =>
             Save(s => s with { PollIntervalSeconds = ((Option<int>)IntervalCombo.SelectedItem).Value });
         StartupSwitch.Click += (_, _) => Save(s => s with { StartWithWindows = StartupSwitch.IsChecked == true });
@@ -218,6 +223,9 @@ public partial class SettingsWindow : Window
         PercentageSizeLabel.Text = Strings.PercentageSizeLabel;
         PercentageSizeHint.Text = Strings.PercentageSizeHint;
         AutomationProperties.SetName(PercentageSizeCombo, Strings.PercentageSizeLabel);
+        OutlineLabel.Text = Strings.OutlineLabel;
+        OutlineHint.Text = Strings.OutlineHint;
+        AutomationProperties.SetName(OutlineCombo, Strings.OutlineLabel);
         IntervalLabel.Text = Strings.RefreshEvery;
         IntervalHint.Text = Strings.RefreshHint;
         StartupLabel.Text = Strings.StartWithWindows;
@@ -266,6 +274,16 @@ public partial class SettingsWindow : Window
         PercentageSizeCombo.ItemsSource = percentageSizes;
         PercentageSizeCombo.SelectedItem = percentageSizes.First(p => p.Value == settings.PercentageSize);
 
+        Option<OutlineStrength>[] outlines =
+        [
+            new(OutlineStrength.None, Strings.OutlineNone),
+            new(OutlineStrength.Thin, Strings.OutlineThin),
+            new(OutlineStrength.Normal, Strings.OutlineNormal),
+            new(OutlineStrength.Thick, Strings.OutlineThick),
+        ];
+        OutlineCombo.ItemsSource = outlines;
+        ShowOutline();
+
         var intervals = Intervals.Union([settings.PollIntervalSeconds]).Order()
             .Select(s => new Option<int>(s, Strings.Seconds(s))).ToArray();
         IntervalCombo.ItemsSource = intervals;
@@ -279,6 +297,17 @@ public partial class SettingsWindow : Window
     }
 
     private void ApplyAlertsState() => ThresholdRow.IsEnabled = AlertsMasterSwitch.IsChecked == true;
+
+    /// <summary>Until the user picks an outline, the one in use depends on the percentage size.</summary>
+    private void ShowOutline()
+    {
+        var wasLoading = _loading;
+        // Showing the outline in use is not picking it.
+        _loading = true;
+        var outline = _getSettings().EffectiveOutline;
+        OutlineCombo.SelectedItem = OutlineCombo.Items.Cast<Option<OutlineStrength>>().First(o => o.Value == outline);
+        _loading = wasLoading;
+    }
 
     private void ApplyStartMenu()
     {
